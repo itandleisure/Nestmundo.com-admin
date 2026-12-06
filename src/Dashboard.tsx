@@ -19,7 +19,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets" | "fotos">("overzicht");
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -35,15 +35,16 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs">
-        {(["overzicht", "gezinnen", "tickets"] as const).map((t) => (
+        {(["overzicht", "gezinnen", "tickets", "fotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
       {tab === "overzicht" && ov && <Stats ov={ov} />}
       {tab === "gezinnen" && <Families />}
       {tab === "tickets" && <Tickets />}
+      {tab === "fotos" && <GemeldeFotos />}
     </div>
   );
 }
@@ -150,6 +151,76 @@ function Tickets() {
         ))}</tbody>
       </table>
       {rows.length === 0 && <p className="muted">Geen tickets.</p>}
+    </div>
+  );
+}
+
+// Foto's van de inspiratiekaart die na een melding verborgen zijn.
+interface GemeldeFoto {
+  id: string; plek_ref: string; bestand: string; created_at: string; verborgen_at: string | null;
+  door_gezin_teruggezet: boolean; gezichten_vervaagd: number; family_name: string;
+  meldingen: { reden: string; toelichting: string | null; created_at: string }[];
+}
+const REDEN: Record<string, string> = {
+  kind: "Kind herkenbaar", persoon: "Volwassene herkenbaar", prive: "Privégegevens (kenteken, huisnummer, naambordje)", anders: "Iets anders",
+};
+
+function GemeldeFotos() {
+  const [rows, setRows] = useState<GemeldeFoto[]>([]);
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [err, setErr] = useState("");
+
+  async function load() {
+    const { data, error } = await supabase.rpc("admin_plek_fotos_gemeld");
+    if (error) return setErr(errText(error));
+    const lijst = (data as GemeldeFoto[]) ?? [];
+    setRows(lijst);
+    if (lijst.length) {
+      const { data: s } = await supabase.storage.from("plek-fotos").createSignedUrls(lijst.map((f) => f.bestand), 600);
+      const l: Record<string, string> = {};
+      for (const x of s ?? []) if (x.path && x.signedUrl) l[x.path] = x.signedUrl;
+      setLinks(l);
+    }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function terug(f: GemeldeFoto) {
+    if (!confirm("Foto terugzetten op de kaart? Doe dit alleen als er niemand herkenbaar op staat.")) return;
+    const { error } = await supabase.rpc("zet_plek_foto_terug", { p_foto_id: f.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function weg(f: GemeldeFoto) {
+    if (!confirm("Foto definitief verwijderen?")) return;
+    const { data, error } = await supabase.rpc("verwijder_plek_foto", { p_foto_id: f.id });
+    if (error) return setErr(errText(error));
+    if (data) await supabase.storage.from("plek-fotos").remove([data as string]);
+    load();
+  }
+
+  return (
+    <div className="card">
+      <p className="muted">Een foto verdwijnt na één melding van de kaart. Het gezin mag hem één keer terugzetten;
+        daarna beslis jij. Melders blijven anoniem.</p>
+      {err && <div className="error">{err}</div>}
+      {rows.length === 0 && <p className="muted">Geen gemelde foto's.</p>}
+      {rows.map((f) => (
+        <div key={f.id} className="card" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+          {links[f.bestand] && <a href={links[f.bestand]} target="_blank" rel="noreferrer">
+            <img src={links[f.bestand]} alt="" style={{ width: 260, borderRadius: 10 }} /></a>}
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <p><b>{f.family_name}</b> · plek {f.plek_ref}</p>
+            <p className="muted">Geplaatst {d(f.created_at)} · verborgen {d(f.verborgen_at)}
+              {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} gezicht(en) automatisch vervaagd`}
+              {f.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
+            <ul>{f.meldingen.map((m, i) => <li key={i}>{REDEN[m.reden] ?? m.reden}{m.toelichting ? `: "${m.toelichting}"` : ""} <span className="muted">({d(m.created_at)})</span></li>)}</ul>
+            <div className="row">
+              <button onClick={() => weg(f)}>Verwijderen</button>
+              <button className="secondary" onClick={() => terug(f)}>Terugzetten</button>
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

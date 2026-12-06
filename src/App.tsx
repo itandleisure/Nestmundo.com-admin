@@ -29,7 +29,7 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <span className="brand">Nestmundo beheer</span>
+        <span className="brand"><img src="/logo-donker.svg" alt="Nestmundo" className="brand-logo" /> beheer</span>
         {session && <div className="row"><span>{session.user.email}</span><button className="link" onClick={logout}>Uitloggen</button></div>}
       </header>
       {stage === "loading" && <div className="wrap"><p className="muted">Even laden…</p></div>}

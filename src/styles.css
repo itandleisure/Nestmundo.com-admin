@@ -14,7 +14,8 @@ p { margin: .25rem 0 .75rem; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .75rem 1rem;
   background: var(--navy); color: #fff; }
 .top a, .top button.link { color: #fff; }
-.brand { font-weight: 700; font-size: 1.15rem; text-decoration: none; color: #fff; }
+.brand { font-weight: 700; font-size: 1.15rem; text-decoration: none; color: #fff; display: inline-flex; align-items: center; gap: .4rem; }
+.brand-logo { height: 30px; width: auto; display: block; }
 .card { background: #fff; border: 1px solid var(--lijn); border-radius: 14px; padding: 1rem; margin: 0 0 1rem; }
 .muted { color: var(--zacht); font-size: .92rem; }
 .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }

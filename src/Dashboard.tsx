@@ -94,6 +94,7 @@ function Tickets() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [reply, setReply] = useState("");
   const [err, setErr] = useState("");
+  const [fotos, setFotos] = useState<string[]>([]);
 
   const load = () => supabase.rpc("admin_tickets", { p_status: filter || null }).then(({ data }) => setRows((data as TicketRow[]) ?? []));
   useEffect(() => { load(); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,6 +103,12 @@ function Tickets() {
     setOpen(t);
     const { data } = await supabase.from("support_messages").select("id, body, from_staff, created_at").eq("ticket_id", t.id).order("created_at");
     setMsgs((data as Msg[]) ?? []);
+    // Foto's die de gebruiker bijvoegde (privé opslag, tijdelijke links van een uur).
+    const { data: files } = await supabase.storage.from("support-fotos").list(t.id, { sortBy: { column: "created_at", order: "asc" } });
+    const paden = (files ?? []).filter((f) => f.name.endsWith(".jpg")).map((f) => `${t.id}/${f.name}`);
+    if (!paden.length) { setFotos([]); return; }
+    const { data: links } = await supabase.storage.from("support-fotos").createSignedUrls(paden, 3600);
+    setFotos(((links ?? []).map((l) => l.signedUrl).filter(Boolean)) as string[]);
   }
   async function send(status: string | null) {
     if (!open) return;
@@ -124,6 +131,9 @@ function Tickets() {
           <p style={{ whiteSpace: "pre-wrap" }}>{m.body}</p>
         </div>
       ))}
+      {fotos.length > 0 && <div className="row" style={{ flexWrap: "wrap", margin: ".5rem 0" }}>
+        {fotos.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Foto van de gebruiker" style={{ maxWidth: 220, maxHeight: 220, borderRadius: 10 }} /></a>)}
+      </div>}
       <textarea placeholder="Antwoord" value={reply} onChange={(e) => setReply(e.target.value)} />
       {err && <div className="error">{err}</div>}
       <div className="row" style={{ marginTop: ".5rem" }}>

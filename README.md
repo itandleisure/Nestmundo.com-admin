@@ -2,7 +2,9 @@
 
 Beheeromgeving voor het Nestmundo-team.
 
-- Inloggen met e-mail en wachtwoord, daarna altijd een code uit een authenticator-app (MFA).
+- Inloggen met e-mail en wachtwoord, daarna een code uit een authenticator-app (MFA).
+  De tweede stap staat **voorlopig uit** (schakelaar in Supabase). Weer aan zetten in de SQL Editor:
+  `update public.platform_settings set admin_mfa_required = true;`
   De database geeft beheergegevens alleen vrij na deze tweede stap.
 - **Overzicht**: aantal gezinnen, actieve gebruikers (vandaag, 7 en 30 dagen), ouders, kinderen, opa's en oma's,
   leersessies en open tickets.

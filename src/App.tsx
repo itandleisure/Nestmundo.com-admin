@@ -14,6 +14,9 @@ export default function App() {
   const evaluate = useCallback(async (s: Session | null) => {
     setSession(s);
     if (!s) return setStage("login");
+    // Tweestapsverificatie staat aan of uit via public.platform_settings (zie de migratie in de app-repo).
+    const { data: nodig } = await supabase.rpc("admin_mfa_required");
+    if (nodig === false) return setStage("ready");
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     setStage(data?.currentLevel === "aal2" ? "ready" : "mfa");
   }, []);

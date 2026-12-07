@@ -34,7 +34,7 @@ export default function Dashboard() {
 
   return (
     <div className="wrap">
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Onderdelen">
         {(["overzicht", "gezinnen", "tickets", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
             {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
@@ -72,16 +72,18 @@ function Families() {
   return (
     <div className="card">
       <form className="row" onSubmit={(e) => { e.preventDefault(); load(q); }}>
-        <input type="text" placeholder="Zoek op gezinsnaam of e-mail" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360 }} />
+        <input type="text" placeholder="Zoek op gezinsnaam of e-mail" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360, flex: "1 1 200px" }} />
         <button>Zoeken</button>
       </form>
-      <table style={{ marginTop: "1rem" }}>
+      <table className="stack" style={{ marginTop: "1rem" }}>
         <thead><tr><th>Gezin</th><th>Hoofdouder</th><th>Ouders</th><th>Kinderen</th><th>Opa/oma</th><th>Taal / leert</th><th>Aangemeld</th><th>Laatst actief</th></tr></thead>
         <tbody>{rows.map((f) => (
           <tr key={f.id}>
-            <td>{f.name}{!f.onboarded_at && <span className="muted"> (keuzehulp niet af)</span>}</td>
-            <td>{f.owner_email ?? "–"}</td><td>{f.parents}</td><td>{f.children}</td><td>{f.grandparents}</td>
-            <td>{f.language} / {f.learn_language ?? "–"}</td><td>{d(f.created_at)}</td><td>{d(f.last_seen_at)}</td>
+            <td className="kop">{f.name}{!f.onboarded_at && <span className="muted"> (keuzehulp niet af)</span>}</td>
+            <td data-label="Hoofdouder">{f.owner_email ?? "–"}</td><td data-label="Ouders">{f.parents}</td>
+            <td data-label="Kinderen">{f.children}</td><td data-label="Opa/oma">{f.grandparents}</td>
+            <td data-label="Taal / leert">{f.language} / {f.learn_language ?? "–"}</td>
+            <td data-label="Aangemeld">{d(f.created_at)}</td><td data-label="Laatst actief">{d(f.last_seen_at)}</td>
           </tr>
         ))}</tbody>
       </table>
@@ -154,12 +156,14 @@ function Tickets() {
           <button key={k} className={`chip ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>{l}</button>
         ))}
       </div>
-      <table style={{ marginTop: "1rem" }}>
+      <table className="stack" style={{ marginTop: "1rem" }}>
         <thead><tr><th>Onderwerp</th><th>Van</th><th>Gezin</th><th>Status</th><th>Berichten</th><th>Bijgewerkt</th></tr></thead>
         <tbody>{rows.map((t) => (
           <tr key={t.id} style={{ cursor: "pointer" }} onClick={() => show(t)}>
-            <td><a href="#" onClick={(e) => e.preventDefault()}>{t.subject}</a></td><td>{t.requester_email ?? "–"}</td>
-            <td>{t.family_name ?? "–"}</td><td>{STATUS[t.status]}</td><td>{t.messages}</td><td>{d(t.updated_at)}</td>
+            <td className="kop"><a href="#" onClick={(e) => e.preventDefault()}>{t.subject}</a></td>
+            <td data-label="Van">{t.requester_email ?? "–"}</td><td data-label="Gezin">{t.family_name ?? "–"}</td>
+            <td data-label="Status">{STATUS[t.status]}</td><td data-label="Berichten">{t.messages}</td>
+            <td data-label="Bijgewerkt">{d(t.updated_at)}</td>
           </tr>
         ))}</tbody>
       </table>
@@ -221,8 +225,8 @@ function GemeldeFotos() {
       {rows.map((f) => (
         <div key={f.id} className="card" style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
           {links[f.bestand] && <a href={links[f.bestand]} target="_blank" rel="noreferrer">
-            <img src={links[f.bestand]} alt="" style={{ width: 260, borderRadius: 10 }} /></a>}
-          <div style={{ flex: 1, minWidth: 240 }}>
+            <img src={links[f.bestand]} alt="" style={{ width: 260, maxWidth: "100%", borderRadius: 10 }} /></a>}
+          <div style={{ flex: "1 1 240px", minWidth: 0 }}>
             <p>{f.nummer && <b>NM-{String(f.nummer).padStart(6, "0")} · </b>}<b>{f.family_name}</b> · plek {f.plek_ref}</p>
             <p className="muted">Geplaatst {d(f.created_at)} · verborgen {d(f.verborgen_at)}
               {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} gezicht(en) automatisch vervaagd`}
@@ -379,16 +383,16 @@ function UitjesFotos() {
           <input type="checkbox" checked={alleenZonder} onChange={(e) => setAlleenZonder(e.target.checked)} /> Alleen zonder foto
         </label>
       </div>
-      <table style={{ marginTop: "1rem" }}>
+      <table className="stack" style={{ marginTop: "1rem" }}>
         <thead><tr><th>Uitje</th><th>Soort</th><th>Plaats</th><th>Foto's</th><th>Laatste foto</th></tr></thead>
         <tbody>
           {lijst.map((r) => (
             <tr key={r.plek_ref}>
-              <td>{r.naam ?? <span className="muted">{r.plek_ref} (OpenStreetMap)</span>}</td>
-              <td>{r.soort ?? "–"}</td>
-              <td>{r.plaats || "–"}</td>
-              <td style={{ fontWeight: r.fotos ? 400 : 700, color: r.fotos ? undefined : "#b3261e" }}>{r.fotos}</td>
-              <td>{d(r.laatste_foto)}</td>
+              <td className="kop">{r.naam ?? <span className="muted">{r.plek_ref} (OpenStreetMap)</span>}</td>
+              <td data-label="Soort">{r.soort ?? "–"}</td>
+              <td data-label="Plaats">{r.plaats || "–"}</td>
+              <td data-label="Foto's" style={{ fontWeight: r.fotos ? 400 : 700, color: r.fotos ? undefined : "#b3261e" }}>{r.fotos}</td>
+              <td data-label="Laatste foto">{d(r.laatste_foto)}</td>
             </tr>
           ))}
         </tbody>

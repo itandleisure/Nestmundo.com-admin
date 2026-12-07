@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { errText, supabase } from "./supabase";
 import Statistieken from "./Statistieken";
+import FotosControle, { telControle } from "./FotosControle";
 
 interface Overview {
   families: number; families_onboarded: number; families_new_7d: number; members_by_role: Record<string, number>;
@@ -20,7 +21,8 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "fotos" | "reacties" | "plekken" | "uitjesfotos">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "controle" | "fotos" | "reacties" | "plekken" | "uitjesfotos">("overzicht");
+  const [controle, setControle] = useState(0);
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -29,6 +31,7 @@ export default function Dashboard() {
       if (error) setErr(/beheerders/.test(error.message) ? "Dit account is geen beheerder van Nestmundo." : errText(error));
       else setOv(data as Overview);
     });
+    telControle().then(setControle).catch(() => {});
   }, []);
 
   if (err) return <div className="wrap"><div className="error">{err}</div></div>;
@@ -36,13 +39,19 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "tickets", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "tickets", "controle", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
+      {tab === "overzicht" && controle > 0 && (
+        <div className="error" style={{ cursor: "pointer" }} onClick={() => setTab("controle")}>
+          📷 {controle === 1 ? "Er wacht 1 foto" : `Er wachten ${controle} foto's`} op controle: misschien staat er nog een gezicht zonder smiley op. Bekijk {controle === 1 ? "hem" : "ze"} →
+        </div>
+      )}
       {tab === "overzicht" && ov && <Stats ov={ov} />}
+      {tab === "controle" && <FotosControle bijgewerkt={setControle} />}
       {tab === "statistieken" && <Statistieken />}
       {tab === "gezinnen" && <Families />}
       {tab === "tickets" && <Tickets />}
@@ -231,7 +240,7 @@ function GemeldeFotos() {
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
             <p>{f.nummer && <b>NM-{String(f.nummer).padStart(6, "0")} · </b>}<b>{f.family_name}</b> · plek {f.plek_ref}</p>
             <p className="muted">Geplaatst {d(f.created_at)} · verborgen {d(f.verborgen_at)}
-              {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} gezicht(en) automatisch afgedekt`}
+              {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} smiley(s)`}
               {f.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
             <ul>{f.meldingen.map((m, i) => <li key={i}>{REDEN[m.reden] ?? m.reden}{m.toelichting ? `: "${m.toelichting}"` : ""} <span className="muted">({d(m.created_at)})</span></li>)}</ul>
             <div className="row">

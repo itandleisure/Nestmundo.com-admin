@@ -231,7 +231,7 @@ function GemeldeFotos() {
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
             <p>{f.nummer && <b>NM-{String(f.nummer).padStart(6, "0")} · </b>}<b>{f.family_name}</b> · plek {f.plek_ref}</p>
             <p className="muted">Geplaatst {d(f.created_at)} · verborgen {d(f.verborgen_at)}
-              {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} gezicht(en) automatisch vervaagd`}
+              {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} gezicht(en) automatisch afgedekt`}
               {f.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
             <ul>{f.meldingen.map((m, i) => <li key={i}>{REDEN[m.reden] ?? m.reden}{m.toelichting ? `: "${m.toelichting}"` : ""} <span className="muted">({d(m.created_at)})</span></li>)}</ul>
             <div className="row">

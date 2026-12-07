@@ -19,7 +19,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets" | "fotos" | "reacties" | "plekken">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets" | "fotos" | "reacties" | "plekken" | "uitjesfotos">("overzicht");
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -35,9 +35,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs">
-        {(["overzicht", "gezinnen", "tickets", "fotos", "reacties", "plekken"] as const).map((t) => (
+        {(["overzicht", "gezinnen", "tickets", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -47,6 +47,7 @@ export default function Dashboard() {
       {tab === "fotos" && <GemeldeFotos />}
       {tab === "reacties" && <GemeldeReacties />}
       {tab === "plekken" && <GemeldePlekken />}
+      {tab === "uitjesfotos" && <UitjesFotos />}
     </div>
   );
 }
@@ -171,6 +172,7 @@ function Tickets() {
 interface GemeldeFoto {
   id: string; plek_ref: string; bestand: string; created_at: string; verborgen_at: string | null;
   door_gezin_teruggezet: boolean; gezichten_vervaagd: number; family_name: string;
+  nummer?: number;
   meldingen: { reden: string; toelichting: string | null; created_at: string }[];
 }
 const REDEN: Record<string, string> = {
@@ -221,7 +223,7 @@ function GemeldeFotos() {
           {links[f.bestand] && <a href={links[f.bestand]} target="_blank" rel="noreferrer">
             <img src={links[f.bestand]} alt="" style={{ width: 260, borderRadius: 10 }} /></a>}
           <div style={{ flex: 1, minWidth: 240 }}>
-            <p><b>{f.family_name}</b> · plek {f.plek_ref}</p>
+            <p>{f.nummer && <b>NM-{String(f.nummer).padStart(6, "0")} · </b>}<b>{f.family_name}</b> · plek {f.plek_ref}</p>
             <p className="muted">Geplaatst {d(f.created_at)} · verborgen {d(f.verborgen_at)}
               {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} gezicht(en) automatisch vervaagd`}
               {f.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
@@ -341,6 +343,56 @@ function GemeldePlekken() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+interface UitjeFotos { plek_ref: string; naam: string | null; soort: string | null; plaats: string | null; fotos: number; laatste_foto: string | null }
+
+// Alle uitjes met het aantal foto's, zodat je ziet waar nog foto's nodig zijn.
+function UitjesFotos() {
+  const [rows, setRows] = useState<UitjeFotos[]>([]);
+  const [err, setErr] = useState("");
+  const [alleenZonder, setAlleenZonder] = useState(false);
+  const [zoek, setZoek] = useState("");
+
+  useEffect(() => {
+    supabase.rpc("admin_uitjes_fotos").then(({ data, error }) => {
+      if (error) setErr(errText(error));
+      else setRows((data as UitjeFotos[]) ?? []);
+    });
+  }, []);
+
+  const q = zoek.trim().toLowerCase();
+  const lijst = rows.filter((r) => (!alleenZonder || r.fotos === 0)
+    && (!q || [r.naam, r.soort, r.plaats, r.plek_ref].some((x) => x?.toLowerCase().includes(q))));
+  const zonder = rows.filter((r) => r.fotos === 0).length;
+  const totaal = rows.reduce((n, r) => n + r.fotos, 0);
+
+  return (
+    <div className="card">
+      <p className="muted">{rows.length} uitjes · {totaal} foto's · {zonder} uitjes nog zonder foto.</p>
+      {err && <div className="error">{err}</div>}
+      <div className="row" style={{ gap: ".75rem", flexWrap: "wrap", alignItems: "center" }}>
+        <input type="text" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek op naam, soort of plaats" style={{ maxWidth: 320 }} />
+        <label style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>
+          <input type="checkbox" checked={alleenZonder} onChange={(e) => setAlleenZonder(e.target.checked)} /> Alleen zonder foto
+        </label>
+      </div>
+      <table style={{ marginTop: "1rem" }}>
+        <thead><tr><th>Uitje</th><th>Soort</th><th>Plaats</th><th>Foto's</th><th>Laatste foto</th></tr></thead>
+        <tbody>
+          {lijst.map((r) => (
+            <tr key={r.plek_ref}>
+              <td>{r.naam ?? <span className="muted">{r.plek_ref} (OpenStreetMap)</span>}</td>
+              <td>{r.soort ?? "–"}</td>
+              <td>{r.plaats || "–"}</td>
+              <td style={{ fontWeight: r.fotos ? 400 : 700, color: r.fotos ? undefined : "#b3261e" }}>{r.fotos}</td>
+              <td>{d(r.laatste_foto)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

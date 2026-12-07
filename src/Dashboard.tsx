@@ -19,7 +19,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets" | "fotos">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets" | "fotos" | "reacties" | "plekken">("overzicht");
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -35,9 +35,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs">
-        {(["overzicht", "gezinnen", "tickets", "fotos"] as const).map((t) => (
+        {(["overzicht", "gezinnen", "tickets", "fotos", "reacties", "plekken"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -45,6 +45,8 @@ export default function Dashboard() {
       {tab === "gezinnen" && <Families />}
       {tab === "tickets" && <Tickets />}
       {tab === "fotos" && <GemeldeFotos />}
+      {tab === "reacties" && <GemeldeReacties />}
+      {tab === "plekken" && <GemeldePlekken />}
     </div>
   );
 }
@@ -228,6 +230,114 @@ function GemeldeFotos() {
               <button onClick={() => weg(f)}>Verwijderen</button>
               <button className="secondary" onClick={() => terug(f)}>Terugzetten</button>
             </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+interface Melding { reden: string; toelichting: string | null; created_at: string }
+const REDEN_TIP: Record<string, string> = {
+  persoonsgegevens: "Persoonsgegevens", ongepast: "Ongepast", reclame: "Reclame of spam", anders: "Iets anders",
+};
+const REDEN_PLEK: Record<string, string> = {
+  prive: "Woonhuis of privéadres", klopt_niet: "Bestaat niet of verkeerde plek", ongepast: "Ongepast", anders: "Iets anders",
+};
+const Meldingen = ({ m, namen }: { m: Melding[]; namen: Record<string, string> }) => (
+  <ul>{m.map((x, i) => <li key={i}>{namen[x.reden] ?? x.reden}{x.toelichting ? `: "${x.toelichting}"` : ""} <span className="muted">({d(x.created_at)})</span></li>)}</ul>
+);
+
+// Tips (reacties) bij plekken die na een melding verborgen zijn.
+interface GemeldeReactie {
+  id: string; plek_ref: string; plek_naam: string | null; tekst: string; created_at: string; verborgen_at: string | null;
+  door_gezin_teruggezet: boolean; family_name: string; meldingen: Melding[];
+}
+function GemeldeReacties() {
+  const [rows, setRows] = useState<GemeldeReactie[]>([]);
+  const [err, setErr] = useState("");
+  async function load() {
+    const { data, error } = await supabase.rpc("admin_plek_reacties_gemeld");
+    if (error) return setErr(errText(error));
+    setRows((data as GemeldeReactie[]) ?? []);
+  }
+  useEffect(() => { load(); }, []);
+  async function terug(r: GemeldeReactie) {
+    if (!confirm("Tip terugzetten voor alle gezinnen?")) return;
+    const { error } = await supabase.rpc("zet_plek_reactie_terug", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function weg(r: GemeldeReactie) {
+    if (!confirm("Tip definitief verwijderen?")) return;
+    const { error } = await supabase.rpc("verwijder_plek_reactie", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  return (
+    <div className="card">
+      <p className="muted">Een tip verdwijnt na één melding. Het gezin mag hem één keer terugzetten; daarna beslis jij. Melders blijven anoniem.</p>
+      {err && <div className="error">{err}</div>}
+      {rows.length === 0 && <p className="muted">Geen gemelde tips.</p>}
+      {rows.map((r) => (
+        <div key={r.id} className="card">
+          <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
+          <p className="muted"><b>{r.family_name}</b> · {r.plek_naam ?? r.plek_ref} · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
+            {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
+          <Meldingen m={r.meldingen} namen={REDEN_TIP} />
+          <div className="row">
+            <button onClick={() => weg(r)}>Verwijderen</button>
+            <button className="secondary" onClick={() => terug(r)}>Terugzetten</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Plekken op de inspiratiekaart met een melding.
+interface GemeldePlek {
+  id: string; naam: string; soort: string; plaats: string; omschrijving: string; lat: number | null; lng: number | null;
+  status: string; van_nestmundo: boolean; family_name: string | null; door_gezin_teruggezet: boolean; meldingen: Melding[];
+}
+function GemeldePlekken() {
+  const [rows, setRows] = useState<GemeldePlek[]>([]);
+  const [err, setErr] = useState("");
+  async function load() {
+    const { data, error } = await supabase.rpc("admin_plekken_gemeld");
+    if (error) return setErr(errText(error));
+    setRows((data as GemeldePlek[]) ?? []);
+  }
+  useEffect(() => { load(); }, []);
+  async function terug(p: GemeldePlek) {
+    if (!confirm(p.status === "verborgen" ? "Plek terugzetten op de kaart?" : "Meldingen afhandelen en de plek laten staan?")) return;
+    const { error } = await supabase.rpc("zet_plek_terug", { p_id: p.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function weg(p: GemeldePlek) {
+    if (!confirm("Plek definitief verwijderen, met alle foto's en tips?")) return;
+    const { data, error } = await supabase.rpc("plek_verwijderen", { p_id: p.id });
+    if (error) return setErr(errText(error));
+    const bestanden = (data as string[]) ?? [];
+    if (bestanden.length) await supabase.storage.from("plek-fotos").remove(bestanden);
+    load();
+  }
+  return (
+    <div className="card">
+      <p className="muted">Een plek van een gezin verdwijnt na één melding van de kaart. Plekken van Nestmundo blijven staan tot jij beslist.</p>
+      {err && <div className="error">{err}</div>}
+      {rows.length === 0 && <p className="muted">Geen gemelde plekken.</p>}
+      {rows.map((p) => (
+        <div key={p.id} className="card">
+          <p><b>{p.naam}</b> · {p.soort}{p.plaats ? ` · ${p.plaats}` : ""} · {p.van_nestmundo ? "Nestmundo" : p.family_name}
+            {p.status === "verborgen" ? " · verborgen" : " · staat nog op de kaart"}</p>
+          {p.omschrijving && <p className="muted">{p.omschrijving}</p>}
+          {p.lat != null && <p><a href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=17/${p.lat}/${p.lng}`} target="_blank" rel="noreferrer">Bekijk op de kaart</a></p>}
+          <Meldingen m={p.meldingen} namen={REDEN_PLEK} />
+          <div className="row">
+            <button onClick={() => weg(p)}>Verwijderen</button>
+            <button className="secondary" onClick={() => terug(p)}>{p.status === "verborgen" ? "Terugzetten" : "Laten staan"}</button>
           </div>
         </div>
       ))}

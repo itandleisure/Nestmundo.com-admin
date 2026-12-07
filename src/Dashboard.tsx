@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { errText, supabase } from "./supabase";
+import Statistieken from "./Statistieken";
 
 interface Overview {
   families: number; families_onboarded: number; families_new_7d: number; members_by_role: Record<string, number>;
@@ -19,7 +20,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "gezinnen" | "tickets" | "fotos" | "reacties" | "plekken" | "uitjesfotos">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "fotos" | "reacties" | "plekken" | "uitjesfotos">("overzicht");
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -35,13 +36,14 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "gezinnen", "tickets", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "tickets", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
       {tab === "overzicht" && ov && <Stats ov={ov} />}
+      {tab === "statistieken" && <Statistieken />}
       {tab === "gezinnen" && <Families />}
       {tab === "tickets" && <Tickets />}
       {tab === "fotos" && <GemeldeFotos />}

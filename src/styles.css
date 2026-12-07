@@ -90,3 +90,21 @@ td, th, p, li, .muted { overflow-wrap: anywhere; }
   table.stack td.kop { display: block; text-align: left; font-weight: 700; padding-bottom: .35rem; }
   table.stack td.kop::before { content: none; }
 }
+
+/* Statistieken */
+.statistieken h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.statistieken .stats { margin-bottom: .5rem; }
+.groepkeuze { margin: 0 0 1rem; }
+.staven { display: flex; align-items: flex-end; gap: .3rem; height: 150px; padding-top: 1.2rem; }
+.staaf { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.staaf-balk { display: block; width: 100%; max-width: 36px; min-height: 2px; background: var(--terra); border-radius: 4px 4px 0 0; }
+.staaf-getal { font-size: .8rem; font-weight: 600; color: var(--navy); }
+.staaf-label { font-size: .7rem; color: var(--zacht); margin-top: .25rem; white-space: nowrap; }
+.vastlijst li { margin-bottom: .35rem; }
+@media (max-width: 700px) {
+  .staven { gap: .15rem; height: 130px; }
+  /* Op de telefoon alleen om de week een datum onder de staaf, anders lopen ze in elkaar. */
+  .staaf:nth-child(even) .staaf-label { visibility: hidden; }
+  .staaf-label { font-size: .62rem; }
+  .groepkeuze .chip { padding: .4rem .65rem; font-size: .9rem; }
+}

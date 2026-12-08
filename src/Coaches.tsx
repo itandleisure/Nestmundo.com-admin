@@ -1,0 +1,143 @@
+import { useEffect, useState } from "react";
+import { errText, supabase } from "./supabase";
+
+// Taalcoaches: aanmeldingen screenen, goedkeuren, pauzeren en meldingen van gezinnen afhandelen.
+// Een coach is pas zichtbaar voor gezinnen als identiteit en proefles zijn afgevinkt en de status "goedgekeurd" is.
+// Voor lessen aan kinderen is ook een bewijs van goed gedrag nodig dat niet ouder is dan een jaar.
+
+interface Coach {
+  id: string; voornaam: string; avatar: string; email: string | null; over_mij: string; talen: string[]; groepen: string[]; land: string;
+  uurprijs_cent: number; status: string; id_gecontroleerd: boolean; bewijs_soort: string | null; bewijs_datum: string | null;
+  bewijs_geldig: boolean; proefles_gedaan: boolean; beheer_notitie: string | null; pauze_reden: string | null; zichtbaar: boolean;
+  uitbetaling_klaar: boolean; lessen_gegeven: number; lessen_gepland: number; meldingen_open: number; created_at: string;
+}
+interface Melding {
+  id: string; coach_id: string; coach_voornaam: string; les_start: string | null; leerling_groep: string | null; door_kind: boolean;
+  reden: string; toelichting: string | null; created_at: string; afgehandeld_at: string | null;
+}
+
+const STATUS: Record<string, string> = { aangemeld: "Aangemeld", goedgekeurd: "Goedgekeurd", gepauzeerd: "Gepauzeerd", afgewezen: "Afgewezen" };
+const REDEN: Record<string, string> = {
+  voelde_niet_goed: "Voelde niet goed", ongepast: "Iets ongepasts", contact_buiten_app: "Wilde contact buiten de app",
+  kwaliteit: "Les was niet goed", anders: "Iets anders",
+};
+const BEWIJS: Record<string, string> = { vog: "VOG (Nederland)", certificado: "Certificado de Delitos de Naturaleza Sexual (Spanje)", anders: "Ander bewijs" };
+const euro = (c: number) => `€ ${(c / 100).toFixed(2).replace(".", ",")}`;
+const d = (s: string | null) => (s ? new Date(s).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" }) : "–");
+
+export async function telOpenCoaches(): Promise<number> {
+  const { data } = await supabase.rpc("admin_coaches");
+  return ((data as Coach[]) ?? []).filter((c) => c.status === "aangemeld" || c.meldingen_open > 0).length;
+}
+
+export default function Coaches({ bijgewerkt }: { bijgewerkt?: (n: number) => void }) {
+  const [rows, setRows] = useState<Coach[]>([]);
+  const [meldingen, setMeldingen] = useState<Melding[]>([]);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const load = async () => {
+    const [c, m] = await Promise.all([supabase.rpc("admin_coaches"), supabase.rpc("admin_coach_meldingen")]);
+    if (c.error) return setErr(errText(c.error));
+    const lijst = (c.data as Coach[]) ?? [];
+    setRows(lijst); setMeldingen((m.data as Melding[]) ?? []);
+    bijgewerkt?.(lijst.filter((x) => x.status === "aangemeld" || x.meldingen_open > 0).length);
+  };
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = meldingen.filter((m) => !m.afgehandeld_at);
+
+  return (
+    <>
+      {err && <div className="error">{err}</div>}
+      {msg && <div className="card">{msg}</div>}
+      {open.length > 0 && <div className="card">
+        <h3>🚩 Open meldingen ({open.length})</h3>
+        <p className="muted">Elke melding zet de coach meteen op pauze. Neem contact op met het gezin (via een supportticket) en met de coach,
+          en beslis dan: weer goedkeuren of afwijzen. Bij twijfel over de veiligheid van een kind: afwijzen.</p>
+        {open.map((m) => (
+          <div key={m.id} className="card">
+            <p><b>{m.coach_voornaam}</b> · {REDEN[m.reden] ?? m.reden}{m.door_kind ? " · gemeld door het kind zelf" : " · gemeld door een ouder"}</p>
+            <p className="muted">Les: {d(m.les_start)}{m.leerling_groep ? ` · ${m.leerling_groep}` : ""} · gemeld {d(m.created_at)}</p>
+            {m.toelichting && <p style={{ whiteSpace: "pre-wrap" }}>{m.toelichting}</p>}
+            <button className="secondary" onClick={async () => {
+              const { error } = await supabase.rpc("admin_coach_melding_afhandelen", { p_id: m.id });
+              if (error) setErr(errText(error)); else load();
+            }}>Afgehandeld</button>
+          </div>
+        ))}
+      </div>}
+
+      <div className="card">
+        <p className="muted">{rows.length} coaches · {rows.filter((r) => r.zichtbaar).length} zichtbaar voor gezinnen.</p>
+        <button className="secondary" onClick={async () => {
+          setMsg("Bezig met uitbetalen en terugbetalen…");
+          const { data, error } = await supabase.functions.invoke("coach-stripe", { body: { actie: "verwerk" } });
+          if (error) setMsg(`Lukte niet: ${errText(error)}`);
+          else {
+            const r = data as { gelukt: number; open: number; fouten: string[] };
+            setMsg(`${r.gelukt} betalingen verwerkt${r.open ? `, ${r.open} nog open: ${r.fouten.join("; ")}` : ""}.`);
+          }
+        }}>Uitbetalingen en terugbetalingen nu verwerken</button>
+      </div>
+
+      {rows.length === 0 && <p className="muted">Nog geen coaches aangemeld. Coaches melden zich aan op app.nestmundo.com/coach.</p>}
+      {rows.map((c) => <CoachKaart key={c.id} c={c} klaar={load} fout={setErr} />)}
+    </>
+  );
+}
+
+function CoachKaart({ c, klaar, fout }: { c: Coach; klaar: () => void; fout: (s: string) => void }) {
+  const [idOk, setIdOk] = useState(c.id_gecontroleerd);
+  const [soort, setSoort] = useState(c.bewijs_soort ?? "");
+  const [datum, setDatum] = useState(c.bewijs_datum ?? "");
+  const [proef, setProef] = useState(c.proefles_gedaan);
+  const [notitie, setNotitie] = useState(c.beheer_notitie ?? "");
+
+  const bewaar = async (status: string) => {
+    const { error } = await supabase.rpc("admin_coach_bijwerken", {
+      p_id: c.id, p_status: status, p_id_gecontroleerd: idOk, p_bewijs_soort: soort, p_bewijs_datum: datum || null,
+      p_proefles_gedaan: proef, p_notitie: notitie,
+    });
+    if (error) fout(errText(error)); else { fout(""); klaar(); }
+  };
+
+  return (
+    <div className="card">
+      <p><b>{c.avatar} {c.voornaam}</b> · {c.email ?? "–"} · <b>{STATUS[c.status] ?? c.status}</b>
+        {c.zichtbaar ? " · zichtbaar" : " · niet zichtbaar"}{c.meldingen_open ? ` · 🚩 ${c.meldingen_open} open melding(en)` : ""}</p>
+      <p className="muted">{c.talen.join(", ")} · {c.groepen.join(", ")} · land: {c.land} · {euro(c.uurprijs_cent)} per uur ·
+        uitbetalen {c.uitbetaling_klaar ? "klaar" : "nog niet ingesteld"} · {c.lessen_gegeven} gegeven, {c.lessen_gepland} gepland · aangemeld {d(c.created_at)}</p>
+      {c.over_mij && <p style={{ whiteSpace: "pre-wrap" }}>{c.over_mij}</p>}
+      {c.pauze_reden && c.status === "gepauzeerd" && <p className="muted">Pauze: {c.pauze_reden}</p>}
+
+      <div className="row" style={{ gap: "1rem", flexWrap: "wrap", alignItems: "center" }}>
+        <label style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>
+          <input type="checkbox" checked={idOk} onChange={(e) => setIdOk(e.target.checked)} /> Identiteit gecontroleerd
+        </label>
+        <label style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>
+          <input type="checkbox" checked={proef} onChange={(e) => setProef(e.target.checked)} /> Gesprek en proefles gedaan
+        </label>
+      </div>
+      <div className="row" style={{ gap: ".75rem", flexWrap: "wrap", alignItems: "center", marginTop: ".5rem" }}>
+        <select value={soort} onChange={(e) => setSoort(e.target.value)} style={{ maxWidth: 360 }} aria-label="Bewijs van goed gedrag">
+          <option value="">Geen bewijs van goed gedrag</option>
+          {Object.entries(BEWIJS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <label style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>
+          Datum afgifte <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} />
+        </label>
+        {c.bewijs_datum && <span className="muted">{c.bewijs_geldig ? "geldig" : "verlopen (ouder dan een jaar)"}</span>}
+      </div>
+      <p className="muted">Zonder geldig bewijs (niet ouder dan een jaar) kan de coach alleen les geven aan ouders.</p>
+      <textarea value={notitie} onChange={(e) => setNotitie(e.target.value)} placeholder="Notitie (alleen voor het team)" maxLength={2000}
+        style={{ width: "100%", minHeight: 60 }} />
+      <div className="row" style={{ gap: ".5rem", flexWrap: "wrap", marginTop: ".5rem" }}>
+        <button onClick={() => bewaar("goedgekeurd")}>Goedkeuren</button>
+        <button className="secondary" onClick={() => bewaar(c.status)}>Alleen opslaan</button>
+        <button className="secondary" onClick={() => bewaar("gepauzeerd")}>Pauzeren</button>
+        <button className="secondary" onClick={() => { if (confirm(`${c.voornaam} afwijzen? De coach is dan niet meer zichtbaar.`)) bewaar("afgewezen"); }}>Afwijzen</button>
+      </div>
+    </div>
+  );
+}

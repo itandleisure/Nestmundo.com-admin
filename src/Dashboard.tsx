@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { errText, supabase } from "./supabase";
 import Statistieken from "./Statistieken";
 import FotosControle, { telControle } from "./FotosControle";
+import Coaches, { telOpenCoaches } from "./Coaches";
 
 interface Overview {
   families: number; families_onboarded: number; families_new_7d: number; members_by_role: Record<string, number>;
@@ -21,8 +22,9 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "plekken" | "uitjesfotos">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
   const [controle, setControle] = useState(0);
+  const [coaches, setCoaches] = useState(0);
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -32,6 +34,7 @@ export default function Dashboard() {
       else setOv(data as Overview);
     });
     telControle().then(setControle).catch(() => {});
+    telOpenCoaches().then(setCoaches).catch(() => {});
   }, []);
 
   if (err) return <div className="wrap"><div className="error">{err}</div></div>;
@@ -39,15 +42,20 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "plekken", "uitjesfotos"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (verhuisgids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (verhuisgids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
       {tab === "overzicht" && controle > 0 && (
         <div className="error" style={{ cursor: "pointer" }} onClick={() => setTab("controle")}>
           📷 {controle === 1 ? "Er wacht 1 foto" : `Er wachten ${controle} foto's`} op controle: misschien staat er nog een gezicht zonder smiley op. Bekijk {controle === 1 ? "hem" : "ze"} →
+        </div>
+      )}
+      {tab === "overzicht" && coaches > 0 && (
+        <div className="error" style={{ cursor: "pointer" }} onClick={() => setTab("coaches")}>
+          🗣️ {coaches === 1 ? "1 taalcoach wacht" : `${coaches} taalcoaches wachten`} op screening of er is een melding. Bekijk →
         </div>
       )}
       {tab === "overzicht" && ov && <Stats ov={ov} />}
@@ -60,6 +68,7 @@ export default function Dashboard() {
       {tab === "gidsvragen" && <GemeldeGidsBerichten />}
       {tab === "plekken" && <GemeldePlekken />}
       {tab === "uitjesfotos" && <UitjesFotos />}
+      {tab === "coaches" && <Coaches bijgewerkt={setCoaches} />}
     </div>
   );
 }

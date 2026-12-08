@@ -21,7 +21,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "controle" | "fotos" | "reacties" | "plekken" | "uitjesfotos">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "plekken" | "uitjesfotos">("overzicht");
   const [controle, setControle] = useState(0);
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
@@ -39,9 +39,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "tickets", "controle", "fotos", "reacties", "plekken", "uitjesfotos"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "plekken", "uitjesfotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (verhuisgids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -57,6 +57,7 @@ export default function Dashboard() {
       {tab === "tickets" && <Tickets />}
       {tab === "fotos" && <GemeldeFotos />}
       {tab === "reacties" && <GemeldeReacties />}
+      {tab === "gidsvragen" && <GemeldeGidsBerichten />}
       {tab === "plekken" && <GemeldePlekken />}
       {tab === "uitjesfotos" && <UitjesFotos />}
     </div>
@@ -300,6 +301,53 @@ function GemeldeReacties() {
         <div key={r.id} className="card">
           <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
           <p className="muted"><b>{r.family_name}</b> · {r.plek_naam ?? r.plek_ref} · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
+            {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
+          <Meldingen m={r.meldingen} namen={REDEN_TIP} />
+          <div className="row">
+            <button onClick={() => weg(r)}>Verwijderen</button>
+            <button className="secondary" onClick={() => terug(r)}>Terugzetten</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Vragen en antwoorden in de Verhuisgids die na een melding verborgen zijn.
+interface GemeldGidsBericht {
+  id: string; stap_id: string; is_antwoord: boolean; tekst: string; created_at: string; verborgen_at: string | null;
+  door_gezin_teruggezet: boolean; family_name: string; meldingen: Melding[];
+}
+function GemeldeGidsBerichten() {
+  const [rows, setRows] = useState<GemeldGidsBericht[]>([]);
+  const [err, setErr] = useState("");
+  async function load() {
+    const { data, error } = await supabase.rpc("admin_gids_berichten_gemeld");
+    if (error) return setErr(errText(error));
+    setRows((data as GemeldGidsBericht[]) ?? []);
+  }
+  useEffect(() => { load(); }, []);
+  async function terug(r: GemeldGidsBericht) {
+    if (!confirm("Bericht terugzetten voor alle gezinnen?")) return;
+    const { error } = await supabase.rpc("zet_gids_bericht_terug", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function weg(r: GemeldGidsBericht) {
+    if (!confirm(r.is_antwoord ? "Antwoord definitief verwijderen?" : "Vraag (met alle antwoorden) definitief verwijderen?")) return;
+    const { error } = await supabase.rpc("verwijder_gids_bericht", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  return (
+    <div className="card">
+      <p className="muted">Vragen en antwoorden bij de stappen van de Verhuisgids. Een bericht verdwijnt na één melding. Het gezin mag het één keer terugzetten; daarna beslis jij. Melders blijven anoniem.</p>
+      {err && <div className="error">{err}</div>}
+      {rows.length === 0 && <p className="muted">Geen gemelde vragen of antwoorden.</p>}
+      {rows.map((r) => (
+        <div key={r.id} className="card">
+          <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
+          <p className="muted"><b>{r.family_name}</b> · {r.is_antwoord ? "antwoord" : "vraag"} bij stap "{r.stap_id}" · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
             {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
           <Meldingen m={r.meldingen} namen={REDEN_TIP} />
           <div className="row">

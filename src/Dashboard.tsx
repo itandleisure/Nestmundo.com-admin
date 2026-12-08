@@ -41,7 +41,7 @@ export default function Dashboard() {
       <nav className="tabs" aria-label="Onderdelen">
         {(["overzicht", "statistieken", "gezinnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "plekken", "uitjesfotos"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (verhuisgids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -315,7 +315,7 @@ function GemeldeReacties() {
 
 // Vragen en antwoorden in de Verhuisgids die na een melding verborgen zijn.
 interface GemeldGidsBericht {
-  id: string; stap_id: string; is_antwoord: boolean; tekst: string; created_at: string; verborgen_at: string | null;
+  id: string; onderwerp: string; is_antwoord: boolean; tekst: string; created_at: string; verborgen_at: string | null;
   door_gezin_teruggezet: boolean; family_name: string; meldingen: Melding[];
 }
 function GemeldeGidsBerichten() {
@@ -341,13 +341,13 @@ function GemeldeGidsBerichten() {
   }
   return (
     <div className="card">
-      <p className="muted">Vragen en antwoorden bij de stappen van de Verhuisgids. Een bericht verdwijnt na één melding. Het gezin mag het één keer terugzetten; daarna beslis jij. Melders blijven anoniem.</p>
+      <p className="muted">Vragen en antwoorden in de Community. Een bericht verdwijnt na één melding. Het gezin mag het één keer terugzetten; daarna beslis jij. Melders blijven anoniem.</p>
       {err && <div className="error">{err}</div>}
       {rows.length === 0 && <p className="muted">Geen gemelde vragen of antwoorden.</p>}
       {rows.map((r) => (
         <div key={r.id} className="card">
           <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
-          <p className="muted"><b>{r.family_name}</b> · {r.is_antwoord ? "antwoord" : "vraag"} bij stap "{r.stap_id}" · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
+          <p className="muted"><b>{r.family_name}</b> · {r.is_antwoord ? "antwoord" : "vraag"} in onderwerp "{r.onderwerp}" · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
             {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
           <Meldingen m={r.meldingen} namen={REDEN_TIP} />
           <div className="row">

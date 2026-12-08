@@ -13,6 +13,9 @@ Beheeromgeving voor het Nestmundo-team.
   Alleen opgetelde cijfers; een leeftijdsgroep met minder dan 3 kinderen blijft leeg.
 - **Gezinnen**: lijst met zoeken op naam of e-mail.
 - **Supporttickets**: vragen van ouders lezen, beantwoorden en sluiten.
+- **Taalcoaches**: aanmeldingen screenen (identiteit, gesprek/proefles, VOG of Certificado met datum van afgifte; een jaar geldig),
+  goedkeuren, pauzeren of afwijzen, en meldingen van gezinnen afhandelen (elke melding zet de coach meteen op pauze).
+  Knop om uitbetalingen aan coaches en terugbetalingen aan gezinnen opnieuw te verwerken.
 
 De database (tabellen, beveiliging en functies) staat in de repository `Nestmundo.com-app`, map `supabase/`.
 De sessie blijft alleen in het geopende tabblad bewaard.

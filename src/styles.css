@@ -108,3 +108,8 @@ td, th, p, li, .muted { overflow-wrap: anywhere; }
   .staaf-label { font-size: .62rem; }
   .groepkeuze .chip { padding: .4rem .65rem; font-size: .9rem; }
 }
+
+.versie-nieuw { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 50; display: flex; gap: .75rem; align-items: center;
+  flex-wrap: wrap; justify-content: center; background: var(--navy); color: #fff; padding: .6rem 1rem; border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: calc(100% - 2rem); }
+.versie-nieuw button { background: #fff; color: var(--navy); }

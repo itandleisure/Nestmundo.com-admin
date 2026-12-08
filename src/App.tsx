@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import Login from "./Login";
 import Mfa from "./Mfa";
 import Dashboard from "./Dashboard";
+import Versie from "./Versie";
 
 type Stage = "loading" | "login" | "mfa" | "ready";
 
@@ -39,6 +40,7 @@ export default function App() {
       {stage === "login" && <Login />}
       {stage === "mfa" && <Mfa onDone={() => supabase.auth.getSession().then(({ data }) => evaluate(data.session))} />}
       {stage === "ready" && <Dashboard />}
+      {stage !== "loading" && <Versie />}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { errText, ONTHOUD_DAGEN, supabase, zetOnthouden } from "./supabase";
+import { ROBOT_WACHT, useRobotcheck } from "./Robotcheck";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -7,13 +8,17 @@ export default function Login() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [onthoud, setOnthoud] = useState(false);
+  const rc = useRobotcheck();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setErr(""); setBusy(true);
+    setErr("");
+    if (!rc.token) return setErr(ROBOT_WACHT);
+    setBusy(true);
     zetOnthouden(onthoud);
-    const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
+    const { error } = await supabase.auth.signInWithPassword({ email, password: pw, options: { captchaToken: rc.token } });
+    rc.reset();
     setBusy(false);
-    if (error) setErr(/Invalid login/i.test(error.message) ? "E-mailadres of wachtwoord klopt niet." : errText(error));
+    if (error) setErr(/Invalid login/i.test(error.message) ? "E-mailadres of wachtwoord klopt niet." : /captcha/i.test(error.message) ? "De robotcheck is verlopen of mislukt. Probeer het nog eens." : errText(error));
   }
   return (
     <div className="wrap" style={{ maxWidth: 420 }}>
@@ -29,6 +34,7 @@ export default function Login() {
           Onthoud deze computer ({ONTHOUD_DAGEN} dagen)
         </label>
         <p className="muted" style={{ fontSize: ".85rem", margin: ".25rem 0 0" }}>Alleen op je eigen computer of telefoon. Dan heb je de code hier maar één keer per {ONTHOUD_DAGEN} dagen nodig.</p>
+        {rc.element}
         {err && <div className="error">{err}</div>}
         <button style={{ marginTop: "1rem" }} disabled={busy}>Inloggen</button>
       </form>

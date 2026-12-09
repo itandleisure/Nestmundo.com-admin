@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { supabase, uitloggen } from "./supabase";
 import Login from "./Login";
 import Mfa from "./Mfa";
 import Dashboard from "./Dashboard";
@@ -28,7 +28,7 @@ export default function App() {
     return () => sub.subscription.unsubscribe();
   }, [evaluate]);
 
-  const logout = () => supabase.auth.signOut();
+  const logout = () => uitloggen();
 
   return (
     <>

@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { errText, supabase } from "./supabase";
+import { errText, ONTHOUD_DAGEN, supabase, zetOnthouden } from "./supabase";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [onthoud, setOnthoud] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(""); setBusy(true);
+    zetOnthouden(onthoud);
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
     setBusy(false);
     if (error) setErr(/Invalid login/i.test(error.message) ? "E-mailadres of wachtwoord klopt niet." : errText(error));
@@ -22,6 +24,11 @@ export default function Login() {
         <input id="e" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <label htmlFor="p">Wachtwoord</label>
         <input id="p" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+        <label className="row" style={{ gap: ".5rem", alignItems: "center", marginTop: ".75rem", fontWeight: "normal" }}>
+          <input type="checkbox" checked={onthoud} onChange={(e) => setOnthoud(e.target.checked)} style={{ width: "auto" }} />
+          Onthoud deze computer ({ONTHOUD_DAGEN} dagen)
+        </label>
+        <p className="muted" style={{ fontSize: ".85rem", margin: ".25rem 0 0" }}>Alleen op je eigen computer of telefoon. Dan heb je de code hier maar één keer per {ONTHOUD_DAGEN} dagen nodig.</p>
         {err && <div className="error">{err}</div>}
         <button style={{ marginTop: "1rem" }} disabled={busy}>Inloggen</button>
       </form>

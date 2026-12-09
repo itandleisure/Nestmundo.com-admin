@@ -58,6 +58,7 @@ export default function Dashboard() {
           🗣️ {coaches === 1 ? "1 taalcoach wacht" : `${coaches} taalcoaches wachten`} op screening of er is een melding. Bekijk →
         </div>
       )}
+      {tab === "overzicht" && <Aanmeldingen />}
       {tab === "overzicht" && ov && <Stats ov={ov} />}
       {tab === "controle" && <FotosControle bijgewerkt={setControle} />}
       {tab === "statistieken" && <Statistieken />}
@@ -465,6 +466,49 @@ function UitjesFotos() {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// Nieuwe aanmeldingen vandaag, met een seintje als het ineens veel meer is dan normaal
+// (kan wijzen op nep-accounts of iemand die probeert de app leeg te halen).
+type Aanm = { vandaag: number; laatste_uur: number; onbevestigd: number; gezinnen_vandaag: number;
+  gemiddeld_per_dag: number; per_uur: number[]; niveau: "normaal" | "let_op" | "piek" };
+
+function Aanmeldingen() {
+  const [a, setA] = useState<Aanm | null>(null);
+  useEffect(() => {
+    const laad = () => supabase.rpc("admin_aanmeldingen").then(({ data }) => { if (data) setA(data as Aanm); });
+    laad();
+    const t = setInterval(laad, 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!a) return null;
+  const max = Math.max(1, ...a.per_uur);
+  const kleur = a.niveau === "piek" ? "#c0392b" : a.niveau === "let_op" ? "#d9822b" : "#2e7d4f";
+  return (
+    <div className="card" style={{ borderLeft: `6px solid ${kleur}` }}>
+      {a.niveau !== "normaal" && (
+        <div className="error" style={{ marginTop: 0 }}>
+          {a.niveau === "piek" ? "🚨 Piek in aanmeldingen" : "⚠️ Meer aanmeldingen dan normaal"}: {a.vandaag} vandaag
+          ({a.laatste_uur} in het laatste uur), terwijl een gewone dag er {a.gemiddeld_per_dag} heeft.
+          Kijk bij Gezinnen of het echte gezinnen zijn.
+        </div>
+      )}
+      <h3 style={{ marginTop: 0 }}>Aanmeldingen vandaag</h3>
+      <div className="stats">
+        <div className="stat"><b>{a.vandaag}</b>Nieuwe accounts</div>
+        <div className="stat"><b>{a.laatste_uur}</b>Laatste uur</div>
+        <div className="stat"><b>{a.gezinnen_vandaag}</b>Nieuwe gezinnen</div>
+        <div className="stat"><b>{a.onbevestigd}</b>E-mail nog niet bevestigd</div>
+        <div className="stat"><b>{a.gemiddeld_per_dag}</b>Gewone dag (gemiddeld)</div>
+      </div>
+      <div aria-label="Aanmeldingen per uur" style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 60, marginTop: ".75rem" }}>
+        {a.per_uur.map((n, u) => (
+          <div key={u} title={`${u}:00 – ${n}`} style={{ flex: 1, background: n ? kleur : "#e5e2dc", height: `${Math.max(4, (n / max) * 100)}%`, borderRadius: 2 }} />
+        ))}
+      </div>
+      <p className="muted" style={{ fontSize: ".8rem", margin: ".25rem 0 0" }}>Per uur, van 0:00 tot 23:00 (Spaanse tijd). Ververst elke 5 minuten.</p>
     </div>
   );
 }

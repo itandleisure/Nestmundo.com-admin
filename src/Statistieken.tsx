@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { errText, supabase } from "./supabase";
+import Zoekverkeer from "./Zoekverkeer";
 
 // Tabblad Statistieken. Alles komt uit admin_statistieken() in de database en is al opgeteld:
 // nooit per kind of per gezin. Een leeftijdsgroep met minder dan 3 kinderen blijft leeg.
@@ -150,6 +151,8 @@ export default function Statistieken() {
     <div className="statistieken">
       <p className="muted">Alleen opgetelde cijfers, nooit per kind of per gezin. Een leeftijdsgroep met minder dan {st.drempel} kinderen
         blijft leeg, en scores per onderdeel verschijnen pas vanaf {st.drempel} kinderen.</p>
+
+      <Zoekverkeer />
 
       <section className="card">
         <h2>Groei</h2>

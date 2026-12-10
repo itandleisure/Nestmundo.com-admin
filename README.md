@@ -9,7 +9,7 @@ Beheeromgeving voor het Nestmundo-team.
 - **Overzicht**: aantal gezinnen, actieve gebruikers (vandaag, 7 en 30 dagen), ouders, kinderen, opa's en oma's,
   leersessies en open tickets.
 - **Statistieken**: groei (nieuwe gezinnen per week, van aanmelding tot actief kind, nog actief na 7 en 30 dagen),
-  populairste en nooit gespeelde spellen per leeftijdsgroep, leren en waar kinderen vastlopen, uitjes en techniek.
+  zoekcijfers uit Google Search Console (vertoningen, klikken, zoekwoorden, pagina's), populairste en nooit gespeelde spellen per leeftijdsgroep, leren en waar kinderen vastlopen, uitjes en techniek.
   Alleen opgetelde cijfers; een leeftijdsgroep met minder dan 3 kinderen blijft leeg.
 - **Gezinnen**: lijst met zoeken op naam of e-mail.
 - **Supporttickets**: vragen van ouders lezen, beantwoorden en sluiten.

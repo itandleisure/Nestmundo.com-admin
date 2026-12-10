@@ -140,6 +140,36 @@ function CoachKaart({ c, klaar, fout }: { c: Coach; klaar: () => void; fout: (s:
         <button className="secondary" onClick={() => bewaar("gepauzeerd")}>Pauzeren</button>
         <button className="secondary" onClick={() => { if (confirm(`${c.voornaam} afwijzen? De coach is dan niet meer zichtbaar.`)) bewaar("afgewezen"); }}>Afwijzen</button>
       </div>
+      <Testles c={c} klaar={klaar} fout={fout} />
+    </div>
+  );
+}
+
+// Testles zonder betaling: start over een paar minuten, voor het gezin van het opgegeven ouder-account.
+// De coach hoeft hiervoor niet goedgekeurd of zichtbaar te zijn.
+function Testles({ c, klaar, fout }: { c: Coach; klaar: () => void; fout: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [minuten, setMinuten] = useState(3);
+  const [msg, setMsg] = useState("");
+  if (!open) return <p style={{ marginTop: ".75rem" }}><button className="link" onClick={() => setOpen(true)}>🧪 Testles plannen (zonder betaling)</button></p>;
+  return (
+    <div className="card" style={{ marginTop: ".75rem" }}>
+      <b>🧪 Testles met {c.voornaam}</b>
+      <p className="muted">Gratis les van 60 minuten. Voor het eerste kind van het gezin dat al eens heeft ingelogd (anders voor de ouder zelf).
+        De coach blijft onzichtbaar voor andere gezinnen.</p>
+      <div className="row" style={{ gap: ".5rem", flexWrap: "wrap", alignItems: "center" }}>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mailadres van het ouder-account" style={{ maxWidth: 300 }} />
+        <label>Start over <input type="number" min={0} max={120} value={minuten} onChange={(e) => setMinuten(Number(e.target.value))} style={{ width: 70 }} /> min</label>
+        <button disabled={!email} onClick={async () => {
+          const { data, error } = await supabase.rpc("admin_coach_testles", { p_coach_id: c.id, p_email: email, p_minuten: minuten });
+          if (error) { fout(errText(error)); return; }
+          const r = (data as { leerling: string; start_at: string }[])[0];
+          setMsg(`Gepland voor ${r.leerling} om ${new Date(r.start_at).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}.`);
+          klaar();
+        }}>Plannen</button>
+      </div>
+      {msg && <p className="ok">{msg}</p>}
     </div>
   );
 }

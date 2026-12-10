@@ -81,6 +81,8 @@ export default function Coaches({ bijgewerkt }: { bijgewerkt?: (n: number) => vo
         }}>Uitbetalingen en terugbetalingen nu verwerken</button>
       </div>
 
+      <Wachtlijst fout={setErr} />
+
       {rows.length === 0 && <p className="muted">Nog geen coaches aangemeld. Coaches melden zich aan op app.nestmundo.com/coach.</p>}
       {rows.map((c) => <CoachKaart key={c.id} c={c} klaar={load} fout={setErr} />)}
     </>
@@ -138,6 +140,43 @@ function CoachKaart({ c, klaar, fout }: { c: Coach; klaar: () => void; fout: (s:
         <button className="secondary" onClick={() => bewaar("gepauzeerd")}>Pauzeren</button>
         <button className="secondary" onClick={() => { if (confirm(`${c.voornaam} afwijzen? De coach is dan niet meer zichtbaar.`)) bewaar("afgewezen"); }}>Afwijzen</button>
       </div>
+    </div>
+  );
+}
+
+type Wachtende = { family_id: string; email: string | null; talen: string[]; voor: string[]; created_at: string; bericht_gestuurd_at: string | null };
+const TAAL: Record<string, string> = { es: "Spaans", nl: "Nederlands", en: "Engels" };
+
+// Gezinnen op de wachtlijst (zolang er nog geen coaches zijn). Stuur ze één keer een bericht als het zover is.
+function Wachtlijst({ fout }: { fout: (s: string) => void }) {
+  const [lijst, setLijst] = useState<Wachtende[]>([]);
+  const [open, setOpen] = useState(false);
+  const laad = () => supabase.rpc("admin_coach_wachtlijst").then(({ data, error }) => {
+    if (error) fout(errText(error)); else setLijst((data as Wachtende[]) ?? []);
+  });
+  useEffect(() => { laad(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const telling = (w: string) => lijst.filter((x) => x.talen.includes(w)).length;
+  return (
+    <div className="card">
+      <h3>📝 Wachtlijst ({lijst.length} gezinnen)</h3>
+      <p className="muted">Spaans {telling("es")} · Nederlands {telling("nl")} · Engels {telling("en")} ·
+        voor kinderen {lijst.filter((x) => x.voor.includes("kinderen")).length} · voor ouders {lijst.filter((x) => x.voor.includes("ouders")).length}</p>
+      {lijst.length > 0 && <button className="secondary" onClick={() => setOpen(!open)}>{open ? "Verbergen" : "Toon lijst"}</button>}
+      {open && <>
+        <p className="muted">Mail ieder gezin één keer zodra er coaches zijn, en vink het dan af. Gebruik de adressen voor niets anders.</p>
+        <button className="secondary" onClick={() => navigator.clipboard.writeText(lijst.filter((x) => !x.bericht_gestuurd_at && x.email).map((x) => x.email).join(", "))}>
+          Kopieer adressen zonder bericht</button>
+        {lijst.map((x) => (
+          <p key={x.family_id}>{x.email ?? "(geen adres)"} · {x.talen.map((t) => TAAL[t] ?? t).join(", ")} · {x.voor.join(" en ")}
+            <span className="muted"> · {new Date(x.created_at).toLocaleDateString("nl-NL")}</span>{" "}
+            {x.bericht_gestuurd_at ? <span className="muted">· bericht gestuurd</span>
+              : <button className="secondary" onClick={async () => {
+                  const { error } = await supabase.rpc("admin_coach_wachtlijst_bericht", { p_family_id: x.family_id });
+                  if (error) fout(errText(error)); else laad();
+                }}>Bericht gestuurd</button>}
+          </p>
+        ))}
+      </>}
     </div>
   );
 }

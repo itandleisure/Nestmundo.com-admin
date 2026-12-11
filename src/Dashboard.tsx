@@ -4,6 +4,7 @@ import Statistieken from "./Statistieken";
 import FotosControle, { telControle } from "./FotosControle";
 import Coaches, { telOpenCoaches } from "./Coaches";
 import NietBegonnen, { telNietBegonnen } from "./NietBegonnen";
+import Testgezinnen, { telNieuweTestgezinnen } from "./Testgezinnen";
 
 interface Overview {
   families: number; families_onboarded: number; families_new_7d: number; members_by_role: Record<string, number>;
@@ -23,10 +24,11 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "testgezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
   const [controle, setControle] = useState(0);
   const [coaches, setCoaches] = useState(0);
   const [nietBegonnen, setNietBegonnen] = useState(0);
+  const [testgezinnen, setTestgezinnen] = useState(0);
   const [ov, setOv] = useState<Overview | null>(null);
   const [err, setErr] = useState("");
 
@@ -38,6 +40,7 @@ export default function Dashboard() {
     telControle().then(setControle).catch(() => {});
     telOpenCoaches().then(setCoaches).catch(() => {});
     telNietBegonnen().then(setNietBegonnen).catch(() => {});
+    telNieuweTestgezinnen().then(setTestgezinnen).catch(() => {});
   }, []);
 
   if (err) return <div className="wrap"><div className="error">{err}</div></div>;
@@ -45,9 +48,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "testgezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Gemelde bedrijven (gids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "testgezinnen" ? `Testgezinnen${testgezinnen ? ` (${testgezinnen} nieuw)` : ""}` : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Gemelde bedrijven (gids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -61,6 +64,11 @@ export default function Dashboard() {
           🗣️ {coaches === 1 ? "1 taalcoach wacht" : `${coaches} taalcoaches wachten`} op screening of er is een melding. Bekijk →
         </div>
       )}
+      {tab === "overzicht" && testgezinnen > 0 && (
+        <div className="error" style={{ cursor: "pointer" }} onClick={() => setTab("testgezinnen")}>
+          🏡 {testgezinnen === 1 ? "1 nieuw testgezin heeft" : `${testgezinnen} nieuwe testgezinnen hebben`} zich aangemeld via de website. Bekijk →
+        </div>
+      )}
       {tab === "overzicht" && nietBegonnen > 0 && (
         <div className="card" style={{ cursor: "pointer" }} onClick={() => setTab("nietbegonnen")}>
           👋 {nietBegonnen === 1 ? "1 aanmelding is" : `${nietBegonnen} aanmeldingen zijn`} nog niet begonnen (e-mail niet bevestigd, nog geen gezin of keuzehulp niet af). Bekijk →
@@ -71,6 +79,7 @@ export default function Dashboard() {
       {tab === "controle" && <FotosControle bijgewerkt={setControle} />}
       {tab === "statistieken" && <Statistieken />}
       {tab === "gezinnen" && <Families />}
+      {tab === "testgezinnen" && <Testgezinnen bijgewerkt={setTestgezinnen} />}
       {tab === "nietbegonnen" && <NietBegonnen bijgewerkt={setNietBegonnen} />}
       {tab === "tickets" && <Tickets />}
       {tab === "fotos" && <GemeldeFotos />}

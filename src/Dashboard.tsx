@@ -24,7 +24,10 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "testgezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">(() => (new URLSearchParams(location.search).get("tab") === "testgezinnen" ? "testgezinnen" : "overzicht"));
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "testgezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">(() => {
+    const t = new URLSearchParams(location.search).get("tab");
+    return t === "testgezinnen" || t === "statistieken" ? t : "overzicht";
+  });
   const [controle, setControle] = useState(0);
   const [coaches, setCoaches] = useState(0);
   const [nietBegonnen, setNietBegonnen] = useState(0);

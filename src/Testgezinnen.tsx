@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { errText, supabase } from "./supabase";
+import Pushberichten from "./Pushberichten";
 
 // Aanmeldingen van de website: testgezinnen (nestmundo.com/testgezin/) en founder-gezinnen van de wachtlijst.
 // Testgezinnen krijgen een status, zodat je ziet wie je al hebt gemaild of gesproken.
@@ -62,6 +63,7 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
 
   return (
     <>
+      <Pushberichten />
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Testgezinnen</h3>
         <p className="muted">Aanmeldingen via nestmundo.com/testgezin. Zet de status bij als je iemand mailt of spreekt.

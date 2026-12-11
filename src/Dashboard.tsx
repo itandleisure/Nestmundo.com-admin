@@ -23,7 +23,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
   const [controle, setControle] = useState(0);
   const [coaches, setCoaches] = useState(0);
   const [nietBegonnen, setNietBegonnen] = useState(0);
@@ -45,9 +45,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -76,6 +76,7 @@ export default function Dashboard() {
       {tab === "fotos" && <GemeldeFotos />}
       {tab === "reacties" && <GemeldeReacties />}
       {tab === "gidsvragen" && <GemeldeGidsBerichten />}
+      {tab === "prikbord" && <GemeldPrikbord />}
       {tab === "plekken" && <GemeldePlekken />}
       {tab === "uitjesfotos" && <UitjesFotos />}
       {tab === "coaches" && <Coaches bijgewerkt={setCoaches} />}
@@ -367,6 +368,54 @@ function GemeldeGidsBerichten() {
         <div key={r.id} className="card">
           <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
           <p className="muted"><b>{r.family_name}</b> · {r.is_antwoord ? "antwoord" : "vraag"} in onderwerp "{r.onderwerp}" · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
+            {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
+          <Meldingen m={r.meldingen} namen={REDEN_TIP} />
+          <div className="row">
+            <button onClick={() => weg(r)}>Verwijderen</button>
+            <button className="secondary" onClick={() => terug(r)}>Terugzetten</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Berichten en reacties op het prikbord die na een melding verborgen zijn.
+interface GemeldPrikbordBericht {
+  id: string; is_reactie: boolean; prive: boolean; regio: string; soort: string | null; titel: string | null; tekst: string;
+  created_at: string; verborgen_at: string | null; door_gezin_teruggezet: boolean; family_name: string; meldingen: Melding[];
+}
+function GemeldPrikbord() {
+  const [rows, setRows] = useState<GemeldPrikbordBericht[]>([]);
+  const [err, setErr] = useState("");
+  async function load() {
+    const { data, error } = await supabase.rpc("admin_prikbord_gemeld");
+    if (error) return setErr(errText(error));
+    setRows((data as GemeldPrikbordBericht[]) ?? []);
+  }
+  useEffect(() => { load(); }, []);
+  async function terug(r: GemeldPrikbordBericht) {
+    if (!confirm("Terugzetten op het prikbord?")) return;
+    const { error } = await supabase.rpc("zet_prikbord_bericht_terug", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function weg(r: GemeldPrikbordBericht) {
+    if (!confirm(r.is_reactie ? "Reactie definitief verwijderen?" : "Bericht (met alle reacties) definitief verwijderen?")) return;
+    const { error } = await supabase.rpc("verwijder_prikbord_bericht", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  return (
+    <div className="card">
+      <p className="muted">Berichten en reacties op het prikbord. Ze verdwijnen na één melding. Het gezin mag één keer terugzetten; daarna beslis jij. Melders blijven anoniem.</p>
+      {err && <div className="error">{err}</div>}
+      {rows.length === 0 && <p className="muted">Niets gemeld op het prikbord.</p>}
+      {rows.map((r) => (
+        <div key={r.id} className="card">
+          {r.titel && <p><b>{r.titel}</b></p>}
+          <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
+          <p className="muted"><b>{r.family_name}</b> · {r.is_reactie ? (r.prive ? "privéreactie" : "reactie") : `bericht (${r.soort})`} · {r.regio} · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
             {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
           <Meldingen m={r.meldingen} namen={REDEN_TIP} />
           <div className="row">

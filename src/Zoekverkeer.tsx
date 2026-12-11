@@ -7,7 +7,7 @@ import { supabase } from "./supabase";
 
 interface Rij { sleutel: string; klikken: number; vertoningen: number; ctr: number; positie: number }
 interface Data {
-  site: string; van: string; tot: string; dagen: number;
+  site: string; via: "google" | "serviceaccount"; van: string; tot: string; dagen: number;
   totaal: Omit<Rij, "sleutel">; per_dag: Rij[]; zoekwoorden: Rij[]; paginas: Rij[]; landen: Rij[]; apparaten: Rij[];
 }
 
@@ -20,10 +20,19 @@ const land = (code: string) => {
 const pagina = (url: string) => url.replace(/^https?:\/\/[^/]+/, "") || "/";
 
 const UITLEG: Record<string, string> = {
-  niet_gekoppeld: "Search Console is nog niet gekoppeld. Zodra de sleutel van het Google-serviceaccount in Supabase staat, verschijnen hier de cijfers.",
+  niet_gekoppeld: "Search Console is nog niet gekoppeld.",
+  opnieuw_koppelen: "De toestemming van Google is verlopen of ingetrokken. Koppel opnieuw met de knop hieronder.",
+  google_login_niet_ingesteld: "Inloggen met Google is nog niet ingesteld: de geheimen GSC_OAUTH_CLIENT_ID en GSC_OAUTH_CLIENT_SECRET ontbreken in Supabase.",
   sleutel_onleesbaar: "De sleutel in Supabase (GSC_SERVICE_ACCOUNT) is geen geldige JSON. Plak de hele inhoud van het gedownloade bestand opnieuw.",
   google_inlog_mislukt: "Google accepteert de sleutel niet. Is de Search Console API aangezet in Google Cloud, en is de sleutel niet verwijderd?",
-  geen_rechten: "Het serviceaccount heeft nog geen toegang. Voeg het e-mailadres van het serviceaccount in Search Console toe als gebruiker (Instellingen, Gebruikers en rechten).",
+  geen_rechten: "Het gekoppelde account heeft geen toegang tot www.nestmundo.com in Search Console. Koppel met het Google-account dat eigenaar is in Search Console.",
+};
+
+const TERUG: Record<string, string> = {
+  ok: "Gekoppeld met Google. De zoekcijfers staan hieronder.",
+  geweigerd: "Je hebt bij Google geen toestemming gegeven. Er is niets gekoppeld.",
+  geen_toestemming: "Zet bij Google het vinkje voor Search Console aan en probeer het opnieuw.",
+  mislukt: "Koppelen met Google is niet gelukt. Probeer het opnieuw.",
 };
 
 function Staven({ rijen }: { rijen: { label: string; waarde: number }[] }) {
@@ -80,16 +89,41 @@ export default function Zoekverkeer() {
   const [fout, setFout] = useState("");
   const [laden, setLaden] = useState(true);
   const [meer, setMeer] = useState(false);
+  const [googleLogin, setGoogleLogin] = useState(false);
+  const [bezig, setBezig] = useState(false);
+  const [opnieuw, setOpnieuw] = useState(0);
+  // Melding na terugkomst van Google (?google=ok of een fout), daarna uit de adresbalk halen.
+  const [melding] = useState(() => {
+    const p = new URLSearchParams(location.search);
+    const g = p.get("google");
+    if (g) { p.delete("google"); history.replaceState(null, "", `${location.pathname}${p.size ? `?${p}` : ""}`); }
+    return g ? TERUG[g] ?? null : null;
+  });
 
   useEffect(() => {
     setLaden(true); setFout("");
     supabase.functions.invoke("search-console", { body: { dagen } }).then(({ data: d, error }) => {
       setLaden(false);
       if (error) { setFout("De zoekcijfers konden niet worden opgehaald. Staat de serverfunctie search-console al live?"); return; }
-      if (d?.error) { setFout(UITLEG[d.error] ?? `Search Console gaf een fout: ${d.error}`); return; }
+      setGoogleLogin(Boolean(d?.google_login));
+      if (d?.error) { setData(null); setFout(UITLEG[d.error] ?? `Search Console gaf een fout: ${d.error}`); return; }
       setData(d as Data);
     });
-  }, [dagen]);
+  }, [dagen, opnieuw]);
+
+  const koppelen = async () => {
+    setBezig(true);
+    const { data: d } = await supabase.functions.invoke("search-console", { body: { actie: "koppelen" } });
+    if (d?.url) { location.href = d.url; return; }
+    setBezig(false);
+    setFout(UITLEG[d?.error] ?? "Koppelen kon niet worden gestart.");
+  };
+  const ontkoppelen = async () => {
+    if (!confirm("Koppeling met Google ontkoppelen? De zoekcijfers verdwijnen dan uit het beheer.")) return;
+    setBezig(true);
+    await supabase.functions.invoke("search-console", { body: { actie: "ontkoppelen" } });
+    setBezig(false); setOpnieuw((x) => x + 1);
+  };
 
   const periode = data ? perPeriode(data.per_dag, data.dagen) : [];
 
@@ -104,7 +138,15 @@ export default function Zoekverkeer() {
         ))}
       </div>
       {laden && <p className="muted">Zoekcijfers laden…</p>}
+      {melding && <p><b>{melding}</b></p>}
       {!laden && fout && <p className="muted">{fout}</p>}
+      {!laden && fout && googleLogin && (
+        <p><button onClick={koppelen} disabled={bezig}>{bezig ? "Even wachten…" : "Koppel met Google"}</button></p>
+      )}
+      {!laden && fout && googleLogin && (
+        <p className="muted">Log in met het Google-account dat eigenaar is van www.nestmundo.com in Search Console.
+          Nestmundo krijgt alleen leesrechten op de zoekcijfers, niets anders.</p>
+      )}
       {!laden && data && <>
         <p className="muted">www.nestmundo.com, {datum(data.van)} t/m {datum(data.tot)}. Google loopt ongeveer twee dagen achter.</p>
         <div className="stats">
@@ -131,6 +173,10 @@ export default function Zoekverkeer() {
         <h3>Landen en apparaten</h3>
         <Tabel kop="Land" rijen={data.landen} naam={land} />
         <Tabel kop="Apparaat" rijen={data.apparaten} naam={(s) => APPARAAT[s] ?? s} />
+        {data.via === "google" && (
+          <p className="muted">Gekoppeld via een Google-account.{" "}
+            <button className="link" onClick={ontkoppelen} disabled={bezig}>Ontkoppelen</button></p>
+        )}
       </>}
     </section>
   );

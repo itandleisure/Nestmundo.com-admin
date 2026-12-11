@@ -23,7 +23,7 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">("overzicht");
   const [controle, setControle] = useState(0);
   const [coaches, setCoaches] = useState(0);
   const [nietBegonnen, setNietBegonnen] = useState(0);
@@ -45,9 +45,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
+        {(["overzicht", "statistieken", "gezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Gemelde bedrijven (gids)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -77,6 +77,7 @@ export default function Dashboard() {
       {tab === "reacties" && <GemeldeReacties />}
       {tab === "gidsvragen" && <GemeldeGidsBerichten />}
       {tab === "prikbord" && <GemeldPrikbord />}
+      {tab === "bedrijven" && <GemeldeBedrijven />}
       {tab === "plekken" && <GemeldePlekken />}
       {tab === "uitjesfotos" && <UitjesFotos />}
       {tab === "coaches" && <Coaches bijgewerkt={setCoaches} />}
@@ -421,6 +422,84 @@ function GemeldPrikbord() {
           <div className="row">
             <button onClick={() => weg(r)}>Verwijderen</button>
             <button className="secondary" onClick={() => terug(r)}>Terugzetten</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Aanbevolen bedrijven: gemelde bedrijven en verborgen aanbevelingen. Aanbevelingen zijn nooit te koop.
+const REDEN_BEDRIJF: Record<string, string> = {
+  bestaat_niet: "Bestaat niet meer of verhuisd", klopt_niet: "Gegevens kloppen niet", reclame: "Reclame of betaalde aanbeveling",
+  prive: "Privépersoon, geen bedrijf", anders: "Iets anders",
+};
+interface GemeldBedrijf {
+  id: string; naam: string; soort: string; land: string; plaats: string; adres: string | null; telefoon: string | null; website: string | null;
+  status: string; aantal: number; family_name: string | null; created_at: string; verborgen_at: string | null; meldingen: Melding[];
+}
+interface GemeldeAanbeveling {
+  id: string; bedrijf_naam: string; bedrijf_plaats: string; tekst: string; created_at: string; verborgen_at: string | null;
+  door_gezin_teruggezet: boolean; family_name: string; meldingen: Melding[];
+}
+function GemeldeBedrijven() {
+  const [bedrijven, setBedrijven] = useState<GemeldBedrijf[]>([]);
+  const [aanbevelingen, setAanbevelingen] = useState<GemeldeAanbeveling[]>([]);
+  const [err, setErr] = useState("");
+  async function load() {
+    const [b, a] = await Promise.all([supabase.rpc("admin_gids_bedrijven_gemeld"), supabase.rpc("admin_gids_aanbevelingen_gemeld")]);
+    if (b.error || a.error) return setErr(errText((b.error ?? a.error)!));
+    setBedrijven((b.data as GemeldBedrijf[]) ?? []);
+    setAanbevelingen((a.data as GemeldeAanbeveling[]) ?? []);
+  }
+  useEffect(() => { load(); }, []);
+  async function bedrijf(r: GemeldBedrijf, actie: "terugzetten" | "verwijderen") {
+    if (!confirm(actie === "verwijderen" ? "Bedrijf definitief uit de gids halen, met alle aanbevelingen?" : "Meldingen afhandelen en het bedrijf (weer) in de gids zetten?")) return;
+    const { error } = await supabase.rpc("admin_gids_bedrijf", { p_id: r.id, p_actie: actie });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function aanbevelingTerug(r: GemeldeAanbeveling) {
+    if (!confirm("Aanbeveling terugzetten voor alle gezinnen?")) return;
+    const { error } = await supabase.rpc("zet_gids_aanbeveling_terug", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  async function aanbevelingWeg(r: GemeldeAanbeveling) {
+    if (!confirm("Aanbeveling definitief verwijderen?")) return;
+    const { error } = await supabase.rpc("verwijder_gids_aanbeveling", { p_id: r.id });
+    if (error) setErr(errText(error));
+    load();
+  }
+  return (
+    <div className="card">
+      <p className="muted">Bedrijven in de gids met aanbevolen bedrijven. Bij "reclame" of "privépersoon" is een bedrijf meteen verborgen; andere meldingen laten het staan tot jij beslist. Aanbevelingen verdwijnen na één melding; het gezin mag één keer terugzetten. Melders blijven anoniem.</p>
+      {err && <div className="error">{err}</div>}
+      <h3>Bedrijven</h3>
+      {bedrijven.length === 0 && <p className="muted">Geen gemelde bedrijven.</p>}
+      {bedrijven.map((r) => (
+        <div key={r.id} className="card">
+          <p><b>{r.naam}</b> · {r.soort} · {r.plaats} ({r.land}) · {r.aantal} aanbeveling{r.aantal === 1 ? "" : "en"}
+            {r.status === "verborgen" ? " · verborgen" : " · staat nog in de gids"}</p>
+          <p className="muted">{[r.adres, r.telefoon, r.website].filter(Boolean).join(" · ") || "Geen adres, telefoon of website"} · toegevoegd door {r.family_name ?? "een opgeheven gezin"} op {d(r.created_at)}</p>
+          <Meldingen m={r.meldingen} namen={REDEN_BEDRIJF} />
+          <div className="row">
+            <button onClick={() => bedrijf(r, "verwijderen")}>Verwijderen</button>
+            <button className="secondary" onClick={() => bedrijf(r, "terugzetten")}>{r.status === "verborgen" ? "Terugzetten" : "Laten staan"}</button>
+          </div>
+        </div>
+      ))}
+      <h3>Aanbevelingen</h3>
+      {aanbevelingen.length === 0 && <p className="muted">Geen gemelde aanbevelingen.</p>}
+      {aanbevelingen.map((r) => (
+        <div key={r.id} className="card">
+          <p style={{ whiteSpace: "pre-wrap" }}>{r.tekst}</p>
+          <p className="muted"><b>{r.family_name}</b> · over {r.bedrijf_naam}, {r.bedrijf_plaats} · geplaatst {d(r.created_at)} · verborgen {d(r.verborgen_at)}
+            {r.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
+          <Meldingen m={r.meldingen} namen={REDEN_TIP} />
+          <div className="row">
+            <button onClick={() => aanbevelingWeg(r)}>Verwijderen</button>
+            <button className="secondary" onClick={() => aanbevelingTerug(r)}>Terugzetten</button>
           </div>
         </div>
       ))}

@@ -15,6 +15,7 @@ Beheeromgeving voor het Nestmundo-team.
   bezoeken, paginaweergaven, tijd en scrolldiepte per pagina, waar bezoekers vandaan komen, regio (via tijdzone),
   apparaat en taal, plus een heatmap per pagina en apparaat (klikken en tot waar bezoekers scrollen).
   Zonder cookies, IP-adressen of bezoekers-ID; gegevens worden na 400 dagen gewist.
+- **Werkgevers**: offerteaanvragen van werkgevers via nestmundo.com/werkgevers, met status (gemaild, offerte verstuurd, klant) en een pushbericht bij een nieuwe aanvraag.
 - **Gezinnen**: lijst met zoeken op naam of e-mail.
 - **Supporttickets**: vragen van ouders lezen, beantwoorden en sluiten.
 - **Taalcoaches**: aanmeldingen screenen (identiteit, gesprek/proefles, VOG of Certificado met datum van afgifte; een jaar geldig),

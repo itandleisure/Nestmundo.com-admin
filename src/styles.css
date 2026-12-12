@@ -113,3 +113,10 @@ td, th, p, li, .muted { overflow-wrap: anywhere; }
   flex-wrap: wrap; justify-content: center; background: var(--navy); color: #fff; padding: .6rem 1rem; border-radius: 14px;
   box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: calc(100% - 2rem); }
 .versie-nieuw button { background: #fff; color: var(--navy); }
+
+/* Heatmap van de website (tabblad Websitebezoek) */
+.heatmap-vak { position: relative; max-width: 100%; margin-left: auto; margin-right: auto; overflow: hidden; border: 1px solid var(--lijn); border-radius: 10px; background: #fff; margin-top: .5rem; }
+.heatmap-pagina { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.heatmap-doek { position: absolute; top: 0; left: 0; pointer-events: none; }
+.heatmap-lijn { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(30, 40, 70, .45); pointer-events: none; }
+.heatmap-lijn span { position: absolute; right: .3rem; top: 0; font-size: .72rem; background: rgba(30, 40, 70, .8); color: #fff; padding: 0 .35rem; border-radius: 0 0 4px 4px; }

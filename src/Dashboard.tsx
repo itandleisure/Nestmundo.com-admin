@@ -6,6 +6,7 @@ import Coaches, { telOpenCoaches } from "./Coaches";
 import NietBegonnen, { telNietBegonnen } from "./NietBegonnen";
 import Testgezinnen, { telNieuweTestgezinnen } from "./Testgezinnen";
 import Partners from "./Partners";
+import Websitebezoek from "./Websitebezoek";
 
 interface Overview {
   families: number; families_onboarded: number; families_new_7d: number; members_by_role: Record<string, number>;
@@ -25,9 +26,9 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "gezinnen" | "testgezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">(() => {
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "website" | "gezinnen" | "testgezinnen" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">(() => {
     const t = new URLSearchParams(location.search).get("tab");
-    return t === "testgezinnen" || t === "statistieken" ? t : "overzicht";
+    return t === "testgezinnen" || t === "statistieken" || t === "website" ? t : "overzicht";
   });
   const [controle, setControle] = useState(0);
   const [coaches, setCoaches] = useState(0);
@@ -52,9 +53,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "gezinnen", "testgezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
+        {(["overzicht", "statistieken", "website", "gezinnen", "testgezinnen", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "gezinnen" ? "Gezinnen" : t === "testgezinnen" ? `Testgezinnen${testgezinnen ? ` (${testgezinnen} nieuw)` : ""}` : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Partners (gestor, advocaat)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "website" ? "Websitebezoek" : t === "gezinnen" ? "Gezinnen" : t === "testgezinnen" ? `Testgezinnen${testgezinnen ? ` (${testgezinnen} nieuw)` : ""}` : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Partners (gestor, advocaat)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -82,6 +83,7 @@ export default function Dashboard() {
       {tab === "overzicht" && ov && <Stats ov={ov} />}
       {tab === "controle" && <FotosControle bijgewerkt={setControle} />}
       {tab === "statistieken" && <Statistieken />}
+      {tab === "website" && <Websitebezoek />}
       {tab === "gezinnen" && <Families />}
       {tab === "testgezinnen" && <Testgezinnen bijgewerkt={setTestgezinnen} />}
       {tab === "nietbegonnen" && <NietBegonnen bijgewerkt={setNietBegonnen} />}

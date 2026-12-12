@@ -11,6 +11,10 @@ Beheeromgeving voor het Nestmundo-team.
 - **Statistieken**: groei (nieuwe gezinnen per week, van aanmelding tot actief kind, nog actief na 7 en 30 dagen),
   zoekcijfers uit Google Search Console (vertoningen, klikken, zoekwoorden, pagina's), populairste en nooit gespeelde spellen per leeftijdsgroep, leren en waar kinderen vastlopen, uitjes en techniek.
   Alleen opgetelde cijfers; een leeftijdsgroep met minder dan 3 kinderen blijft leeg.
+- **Websitebezoek**: onze eigen bezoekersteller voor www.nestmundo.com (in plaats van Google Analytics en Hotjar):
+  bezoeken, paginaweergaven, tijd en scrolldiepte per pagina, waar bezoekers vandaan komen, regio (via tijdzone),
+  apparaat en taal, plus een heatmap per pagina en apparaat (klikken en tot waar bezoekers scrollen).
+  Zonder cookies, IP-adressen of bezoekers-ID; gegevens worden na 400 dagen gewist.
 - **Gezinnen**: lijst met zoeken op naam of e-mail.
 - **Supporttickets**: vragen van ouders lezen, beantwoorden en sluiten.
 - **Taalcoaches**: aanmeldingen screenen (identiteit, gesprek/proefles, VOG of Certificado met datum van afgifte; een jaar geldig),

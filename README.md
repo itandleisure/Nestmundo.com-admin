@@ -16,6 +16,7 @@ Beheeromgeving voor het Nestmundo-team.
   apparaat en taal, plus een heatmap per pagina en apparaat (klikken en tot waar bezoekers scrollen).
   Zonder cookies, IP-adressen of bezoekers-ID; gegevens worden na 400 dagen gewist.
 - **Werkgevers**: offerteaanvragen van werkgevers via nestmundo.com/werkgevers, met status (gemaild, offerte verstuurd, klant) en een pushbericht bij een nieuwe aanvraag.
+- **Aanbrengers**: partneraanmeldingen via nestmundo.com/partners goedkeuren (code en geheime link naar hun overzicht maken), commissie per partner (wacht, vrij, uitbetaald) en uitbetalingen vastleggen, gezinnen die anderen uitnodigen, gratis maanden die met de hand moeten, codes uitzetten en de instellingen (korting, commissie, wachttijd). Knop "Beloningen nu geven" roept de serverfunctie `aanbreng` aan.
 - **Gezinnen**: lijst met zoeken op naam of e-mail.
 - **Supporttickets**: vragen van ouders lezen, beantwoorden en sluiten.
 - **Taalcoaches**: aanmeldingen screenen (identiteit, gesprek/proefles, VOG of Certificado met datum van afgifte; een jaar geldig),

@@ -77,7 +77,9 @@ export default function FotosControle({ bijgewerkt }: { bijgewerkt: (n: number) 
   );
 }
 
-function ControleKaart({ f, klaar, fout }: { f: ControleFoto; klaar: () => void; fout: (s: string) => void }) {
+// Ook gebruikt bij gemelde foto's: staat er iemand herkenbaar op, dan zet je er een smiley op in plaats van de foto
+// weg te halen (gemeld = true).
+export function ControleKaart({ f, klaar, fout, gemeld = false }: { f: ControleFoto; klaar: () => void; fout: (s: string) => void; gemeld?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [beeld, setBeeld] = useState<ImageBitmap | null>(null);
   const [smileys, setSmileys] = useState<Smiley[]>([]);
@@ -159,8 +161,9 @@ function ControleKaart({ f, klaar, fout }: { f: ControleFoto; klaar: () => void;
   return (
     <div className="card">
       <p>{f.nummer && <b>NM-{String(f.nummer).padStart(6, "0")} · </b>}<b>{f.plek_naam ?? f.plek_ref}</b></p>
-      <p className="muted">Geplaatst {d(f.created_at)} · {f.gezichten_vervaagd} smiley(s) van de ouder
-        {f.open_gezichten > 0 ? ` · app zag nog ${f.open_gezichten} mogelijk gezicht(en)` : " · nakijken lukte niet op het toestel"}</p>
+      {gemeld ? <p className="muted">Tik op elk herkenbaar gezicht. Opslaan zet de foto met smileys terug op de kaart; de oude versie wordt gewist.</p>
+      : <p className="muted">Geplaatst {d(f.created_at)} · {f.gezichten_vervaagd} smiley(s) van de ouder
+        {f.open_gezichten > 0 ? ` · app zag nog ${f.open_gezichten} mogelijk gezicht(en)` : " · nakijken lukte niet op het toestel"}</p>}
       {beeld ? (
         <canvas ref={canvas} onPointerUp={tik} style={{ width: "100%", maxWidth: 520, borderRadius: 10, cursor: "crosshair", touchAction: "manipulation" }}
           aria-label="Foto. Tik op een gezicht om er een smiley op te zetten." />
@@ -169,7 +172,7 @@ function ControleKaart({ f, klaar, fout }: { f: ControleFoto; klaar: () => void;
         Grootte nieuwe smiley: <input type="range" min={3} max={25} value={grootte} onChange={(e) => setGrootte(Number(e.target.value))} />
       </label>
       <div className="row" style={{ flexWrap: "wrap", gap: ".5rem" }}>
-        <button disabled={bezig || !beeld} onClick={keur}>{smileys.length ? `Opslaan met ${smileys.length} smiley(s) en goedkeuren` : "Goedkeuren"}</button>
+        <button disabled={bezig || !beeld} onClick={keur}>{smileys.length ? `Opslaan met ${smileys.length} smiley(s) en ${gemeld ? "terugzetten" : "goedkeuren"}` : gemeld ? "Terugzetten zonder smiley" : "Goedkeuren"}</button>
         {smileys.length > 0 && <button className="secondary" onClick={() => setSmileys(smileys.slice(0, -1))}>Laatste smiley weg</button>}
         <button className="secondary" disabled={bezig} onClick={weg}>Verwijderen</button>
       </div>

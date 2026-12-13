@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { errText, supabase } from "./supabase";
 import Statistieken from "./Statistieken";
-import FotosControle, { telControle } from "./FotosControle";
+import FotosControle, { ControleKaart, telControle } from "./FotosControle";
 import Coaches, { telOpenCoaches } from "./Coaches";
 import NietBegonnen, { telNietBegonnen } from "./NietBegonnen";
 import Testgezinnen, { telNieuweTestgezinnen } from "./Testgezinnen";
@@ -253,8 +253,10 @@ function GemeldeFotos() {
   const [rows, setRows] = useState<GemeldeFoto[]>([]);
   const [links, setLinks] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
+  const [smiley, setSmiley] = useState<string | null>(null);
 
   async function load() {
+    setSmiley(null);
     const { data, error } = await supabase.rpc("admin_plek_fotos_gemeld");
     if (error) return setErr(errText(error));
     const lijst = (data as GemeldeFoto[]) ?? [];
@@ -285,7 +287,8 @@ function GemeldeFotos() {
   return (
     <div className="card">
       <p className="muted">Een foto verdwijnt na één melding van de kaart. Het gezin mag hem één keer terugzetten;
-        daarna beslis jij. Melders blijven anoniem.</p>
+        daarna beslis jij. Melders blijven anoniem. Staat er iemand herkenbaar op? Zet er dan een smiley op: zo blijft
+        de foto bij het uitje en is de persoon onherkenbaar. Verwijder alleen als dat niet lukt.</p>
       {err && <div className="error">{err}</div>}
       {rows.length === 0 && <p className="muted">Geen gemelde foto's.</p>}
       {rows.map((f) => (
@@ -298,11 +301,17 @@ function GemeldeFotos() {
               {f.gezichten_vervaagd > 0 && ` · ${f.gezichten_vervaagd} smiley(s)`}
               {f.door_gezin_teruggezet && " · al eens door het gezin teruggezet"}</p>
             <ul>{f.meldingen.map((m, i) => <li key={i}>{REDEN[m.reden] ?? m.reden}{m.toelichting ? `: "${m.toelichting}"` : ""} <span className="muted">({d(m.created_at)})</span></li>)}</ul>
-            <div className="row">
-              <button onClick={() => weg(f)}>Verwijderen</button>
+            <div className="row" style={{ flexWrap: "wrap", gap: ".5rem" }}>
+              <button onClick={() => setSmiley(smiley === f.id ? null : f.id)}>🙂 Smiley erop zetten</button>
               <button className="secondary" onClick={() => terug(f)}>Terugzetten</button>
+              <button className="secondary" onClick={() => weg(f)}>Verwijderen</button>
             </div>
           </div>
+          {smiley === f.id && <div style={{ flexBasis: "100%" }}>
+            <ControleKaart gemeld klaar={load} fout={setErr}
+              f={{ id: f.id, plek_ref: f.plek_ref, plek_naam: null, bestand: f.bestand, breedte: null, hoogte: null,
+                created_at: f.created_at, gezichten_vervaagd: f.gezichten_vervaagd, open_gezichten: 0, nummer: f.nummer ?? null }} />
+          </div>}
         </div>
       ))}
     </div>

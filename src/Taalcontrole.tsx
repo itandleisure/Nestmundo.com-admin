@@ -10,8 +10,8 @@ import { useTeksten } from "./teksten";
 
 export interface TaalInfo { taal: string; naam: string; naam_nl: string; vlag: string }
 interface Vorige { versie: number; tekst: string; nieuwe_tekst: string | null; uitspraak: string | null; opmerking: string | null; opnames: string[]; at: string }
-interface Rij { sleutel: string; tekst: string; bron: string | null; staat: "nieuw" | "goed" | "opnieuw"; reden: "tekst" | "bron" | null; versie: number; vorige: Vorige | null }
-interface Groep { groep: string; totaal: number; goed: number; nieuw: number; opnieuw: number }
+interface Rij { sleutel: string; prio: number; aantal: number; tekst: string; bron: string | null; staat: "nieuw" | "goed" | "opnieuw"; reden: "tekst" | "bron" | null; versie: number; vorige: Vorige | null }
+interface Groep { groep: string; prio: number; totaal: number; goed: number; nieuw: number; opnieuw: number }
 interface Klok { controleur: boolean; loopt?: boolean; vandaag_sec?: number; open_sec?: number; uurprijs_cent?: number }
 type Filter = "te_doen" | "goed" | "alles";
 type T = ReturnType<typeof useTeksten>;
@@ -67,6 +67,7 @@ export default function Taalcontrole({ talen, beheerder }: { talen: TaalInfo[]; 
   const t = useTeksten(beheerder ? "nl" : taal || "nl");
   const [groepen, setGroepen] = useState<Groep[]>([]);
   const [groep, setGroep] = useState("");
+  const [prio, setPrio] = useState(1);
   const [filter, setFilter] = useState<Filter>("te_doen");
   const [zoek, setZoek] = useState("");
   const [rijen, setRijen] = useState<Rij[]>([]);
@@ -92,7 +93,7 @@ export default function Taalcontrole({ talen, beheerder }: { talen: TaalInfo[]; 
   const laadLijst = useCallback(() => {
     if (!taal || taal === vergelijk) return;
     setLaden(true);
-    supabase.rpc("taalcontrole_lijst", { p_taal: taal, p_vergelijk: vergelijk, p_groep: groep, p_filter: filter, p_zoek: zoek.trim() })
+    supabase.rpc("taalcontrole_lijst", { p_taal: taal, p_vergelijk: vergelijk, p_groep: groep, p_filter: filter, p_zoek: zoek.trim(), p_prio: groep ? 0 : prio })
       .then(({ data, error }) => {
         setLaden(false);
         if (error) return setErr(errText(error));
@@ -100,7 +101,7 @@ export default function Taalcontrole({ talen, beheerder }: { talen: TaalInfo[]; 
         setRijen((data as Rij[]) ?? []);
         setAantal(PER_KEER);
       });
-  }, [taal, vergelijk, groep, filter, zoek]);
+  }, [taal, vergelijk, groep, filter, zoek, prio]);
 
   useEffect(() => { laadOverzicht(); }, [laadOverzicht]);
   useEffect(() => { const k = setTimeout(laadLijst, zoek ? 350 : 0); return () => clearTimeout(k); }, [laadLijst, zoek]);
@@ -109,6 +110,8 @@ export default function Taalcontrole({ talen, beheerder }: { talen: TaalInfo[]; 
 
   const info = (c: string) => alleTalen.find((x) => x.taal === c) ?? talen.find((x) => x.taal === c);
   const naamVan = (c: string) => { const i = info(c); return i ? `${i.vlag} ${beheerder ? i.naam_nl : i.naam}` : c.toUpperCase(); };
+  const inPrio = groepen.filter((g) => g.prio === prio);
+  const open = (p: number) => groepen.filter((g) => g.prio === p).reduce((a, g) => a + g.nieuw + g.opnieuw, 0);
   const som = groepen.reduce((a, g) => ({ totaal: a.totaal + g.totaal, goed: a.goed + g.goed, open: a.open + g.nieuw + g.opnieuw }),
     { totaal: 0, goed: 0, open: 0 });
 
@@ -147,10 +150,17 @@ export default function Taalcontrole({ talen, beheerder }: { talen: TaalInfo[]; 
       <KlokBalk t={t} taal={taal} tik={klokTik} locale={beheerder ? "nl" : taal} />
 
       <div className="card">
+        <div className="row" style={{ marginBottom: ".5rem" }}>
+          {[1, 2, 3].map((p) => (
+            <button key={p} className={`chip ${prio === p ? "on" : ""}`} onClick={() => { setPrio(p); setGroep(""); }}>
+              {p}. {t(P + "prio_" + p)} ({open(p)})
+            </button>
+          ))}
+        </div>
         <label htmlFor="tc-groep">{t(P + "groep_alles")}</label>
         <select id="tc-groep" value={groep} onChange={(e) => setGroep(e.target.value)}>
-          <option value="">{t(P + "groep_alles")} ({som.open})</option>
-          {groepen.map((g) => <option key={g.groep} value={g.groep}>{g.groep} ({g.nieuw + g.opnieuw} / {g.totaal})</option>)}
+          <option value="">{t(P + "groep_alles")} ({open(prio)})</option>
+          {inPrio.map((g) => <option key={g.groep} value={g.groep}>{g.groep} ({g.nieuw + g.opnieuw} / {g.totaal})</option>)}
         </select>
         <div className="row" style={{ marginTop: ".75rem" }}>
           {(["te_doen", "goed", "alles"] as Filter[]).map((f) => (
@@ -163,6 +173,15 @@ export default function Taalcontrole({ talen, beheerder }: { talen: TaalInfo[]; 
       {err && <div className="error">{err}</div>}
       {laden && <p className="muted">{t(P + "laden")}</p>}
       {!laden && !err && rijen.length === 0 && <div className="ok">{t(P + "leeg")}</div>}
+      {beheerder && filter === "te_doen" && rijen.some((r) => r.staat === "nieuw") && (
+        <button className="secondary" style={{ marginBottom: "1rem" }} onClick={async () => {
+          const zichtbaar = rijen.slice(0, aantal).filter((r) => r.staat === "nieuw").map((r) => r.sleutel);
+          if (!window.confirm(t(P + "pagina_goed_vraag", { n: zichtbaar.length }))) return;
+          const { error } = await supabase.rpc("taalcontrole_goed_veel", { p_taal: taal, p_sleutels: zichtbaar });
+          if (error) return setErr(errText(error));
+          laadOverzicht(); laadLijst();
+        }}>✓ {t(P + "pagina_goed")}</button>
+      )}
       {rijen.slice(0, aantal).map((r) => (
         <Item key={r.sleutel} r={r} taal={taal} t={t} bronNaam={naamVan(vergelijk)} taalNaam={naamVan(taal)} klaar={bijgewerkt} />
       ))}
@@ -281,7 +300,7 @@ function Item({ r, taal, t, bronNaam, taalNaam, klaar }: {
   return (
     <div className={`card tc-item tc-${r.staat}`}>
       <div className="row tc-kop">
-        <span className="tc-sleutel">{r.sleutel}</span>
+        <span className="tc-sleutel">{r.sleutel}{r.aantal > 1 ? <b className="tc-keer"> · {t(P + "keer", { n: r.aantal })}</b> : null}</span>
         <span className="tc-staat">{staatLabel}</span>
       </div>
       {r.reden && <p className="tc-reden">{t(P + (r.reden === "tekst" ? "reden_tekst" : "reden_bron"))}</p>}

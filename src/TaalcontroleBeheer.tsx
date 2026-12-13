@@ -6,7 +6,7 @@ import Taalcontrole, { type TaalInfo } from "./Taalcontrole";
 // gewerkte uren en uitbetalen. Daaronder kan de beheerder zelf ook controleren.
 // Een controleur logt in op dit zelfde adres (admin.nestmundo.com) en ziet dan alleen het controlescherm.
 
-interface Open { taal: string; naam_nl: string; vlag: string; totaal: number; goed: number; nieuw: number; opnieuw: number; controleurs: number }
+interface Open { taal: string; naam_nl: string; vlag: string; prio1_open: number; totaal: number; goed: number; nieuw: number; opnieuw: number; controleurs: number }
 interface Controleur {
   user_id: string; naam: string; email: string | null; talen: string[]; uurprijs_cent: number; actief: boolean; created_at: string;
   open_sec: number; maand_sec: number; maand_beoordeeld: number; maand_fout: number; laatst: string | null; loopt: boolean;
@@ -89,14 +89,16 @@ export default function TaalcontroleBeheer() {
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Te controleren per taal</h3>
-        <p className="muted">Nieuw = nog nooit bekeken, of de tekst is sindsdien veranderd (bijvoorbeeld door een nieuwe les of een nieuw spel).
+        <p className="muted">Elke tekst telt één keer, ook als hij op meer plekken staat. Begin bij "Leren en spelen": dat horen kinderen het meest.
+          Nieuw = nog nooit bekeken, of de tekst is sindsdien veranderd (bijvoorbeeld door een nieuwe les of een nieuw spel).
           Opnieuw = afgekeurd, er is een nieuwe versie gemaakt en die moet de controleur nog beluisteren.</p>
         <table className="stack">
-          <thead><tr><th>Taal</th><th>Goedgekeurd</th><th>Nieuw</th><th>Opnieuw</th><th>Controleurs</th></tr></thead>
+          <thead><tr><th>Taal</th><th>Goedgekeurd</th><th>Leren en spelen nog open</th><th>Nieuw</th><th>Opnieuw</th><th>Controleurs</th></tr></thead>
           <tbody>{open.map((o) => (
             <tr key={o.taal}>
               <td className="kop">{o.vlag} {o.naam_nl}</td>
               <td data-label="Goedgekeurd">{o.goed} van {o.totaal} ({o.totaal ? Math.floor((o.goed / o.totaal) * 100) : 0}%)</td>
+              <td data-label="Leren en spelen nog open">{o.prio1_open}</td>
               <td data-label="Nieuw">{o.nieuw}</td>
               <td data-label="Opnieuw">{o.opnieuw}</td>
               <td data-label="Controleurs">{o.controleurs || <span style={{ color: "var(--rood)" }}>nog niemand</span>}</td>
@@ -188,7 +190,8 @@ export default function TaalcontroleBeheer() {
           <h3 style={{ margin: 0 }}>Zelf controleren</h3>
           <button className="secondary" onClick={() => setZelf(!zelf)}>{zelf ? "Verbergen" : "Openen"}</button>
         </div>
-        <p className="muted" style={{ marginBottom: 0 }}>Hetzelfde scherm als de controleurs zien (alleen in het Nederlands). Voor beheerders loopt er geen klok.</p>
+        <p className="muted" style={{ marginBottom: 0 }}>Hetzelfde scherm als de controleurs zien (alleen in het Nederlands), bijvoorbeeld om zelf het Nederlands te controleren.
+          Als beheerder kun je ook een hele pagina in één keer goedkeuren. Voor beheerders loopt er geen klok.</p>
       </div>
       {zelf && talen.length > 0 && <Taalcontrole talen={talen} beheerder />}
     </>

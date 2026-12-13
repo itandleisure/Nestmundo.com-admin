@@ -23,6 +23,15 @@ Beheeromgeving voor het Nestmundo-team.
   goedkeuren, pauzeren of afwijzen, en meldingen van gezinnen afhandelen (elke melding zet de coach meteen op pauze).
   Knop om uitbetalingen aan coaches en terugbetalingen aan gezinnen opnieuw te verwerken.
 
+- **Taalcontrole**: moedertaalsprekers (taalcontroleurs) lopen per taal alle teksten uit de taalpakketten na, naast een
+  vergelijkingstaal, met de opname van de stem (Nesto). Groen = goed; rood = niet goed, met een opmerking en eventueel de juiste
+  tekst en/of hoe het moet klinken. Dan wordt meteen een nieuwe versie van de opname gemaakt; die staat daarna bovenaan bij
+  "te doen" met versie 1 (en de opmerking) ernaast. Nieuwe of gewijzigde teksten (nieuwe lessen, spellen) staan vanzelf weer bij "te doen".
+  Beheerders voegen controleurs toe (naam, e-mail, talen, uurprijs, tijdelijk wachtwoord), zien per taal wat er openstaat,
+  de gewerkte uren en wat er nog betaald moet worden ("Uitbetaald" markeert de afgesloten uren).
+  Een controleur logt hier in en ziet alleen het controlescherm, in de eigen taal (teksten uit de taalpakketten, `ui.taalcontrole.*`),
+  zonder tweede stap en zonder gegevens van gezinnen. De klok loopt zolang de controleur bezig is en stopt na 10 minuten niets doen.
+
 De database (tabellen, beveiliging en functies) staat in de repository `Nestmundo.com-app`, map `supabase/`.
 De sessie blijft alleen in het geopende tabblad bewaard.
 

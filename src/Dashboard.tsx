@@ -9,6 +9,7 @@ import Werkgevers, { telNieuweOffertes } from "./Werkgevers";
 import Aanbrengers, { telNieuweAanmeldingen } from "./Aanbrengers";
 import Partners from "./Partners";
 import Websitebezoek from "./Websitebezoek";
+import TaalcontroleBeheer from "./TaalcontroleBeheer";
 
 interface Overview {
   families: number; families_onboarded: number; families_new_7d: number; members_by_role: Record<string, number>;
@@ -28,9 +29,9 @@ const d = (s: string | null) => (s ? new Date(s).toLocaleDateString("nl-NL") : "
 const STATUS: Record<string, string> = { open: "Open", answered: "Beantwoord", closed: "Gesloten" };
 
 export default function Dashboard() {
-  const [tab, setTab] = useState<"overzicht" | "statistieken" | "website" | "gezinnen" | "testgezinnen" | "werkgevers" | "aanbrengers" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches">(() => {
+  const [tab, setTab] = useState<"overzicht" | "statistieken" | "website" | "gezinnen" | "testgezinnen" | "werkgevers" | "aanbrengers" | "nietbegonnen" | "tickets" | "controle" | "fotos" | "reacties" | "gidsvragen" | "prikbord" | "bedrijven" | "plekken" | "uitjesfotos" | "coaches" | "taalcontrole">(() => {
     const t = new URLSearchParams(location.search).get("tab");
-    return t === "testgezinnen" || t === "werkgevers" || t === "aanbrengers" || t === "statistieken" || t === "website" ? t : "overzicht";
+    return t === "testgezinnen" || t === "werkgevers" || t === "aanbrengers" || t === "statistieken" || t === "website" || t === "taalcontrole" ? t : "overzicht";
   });
   const [controle, setControle] = useState(0);
   const [coaches, setCoaches] = useState(0);
@@ -59,9 +60,9 @@ export default function Dashboard() {
   return (
     <div className="wrap">
       <nav className="tabs" aria-label="Onderdelen">
-        {(["overzicht", "statistieken", "website", "gezinnen", "testgezinnen", "werkgevers", "aanbrengers", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches"] as const).map((t) => (
+        {(["overzicht", "statistieken", "website", "gezinnen", "testgezinnen", "werkgevers", "aanbrengers", "nietbegonnen", "tickets", "controle", "fotos", "reacties", "gidsvragen", "prikbord", "bedrijven", "plekken", "uitjesfotos", "coaches", "taalcontrole"] as const).map((t) => (
           <button key={t} className={tab === t ? "" : "secondary"} onClick={() => setTab(t)}>
-            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "website" ? "Websitebezoek" : t === "gezinnen" ? "Gezinnen" : t === "testgezinnen" ? `Testgezinnen${testgezinnen ? ` (${testgezinnen} nieuw)` : ""}` : t === "werkgevers" ? `Werkgevers${offertes ? ` (${offertes} nieuw)` : ""}` : t === "aanbrengers" ? `Aanbrengers${partners ? ` (${partners} nieuw)` : ""}` : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Partners (gestor, advocaat)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
+            {t === "overzicht" ? "Overzicht" : t === "statistieken" ? "Statistieken" : t === "website" ? "Websitebezoek" : t === "gezinnen" ? "Gezinnen" : t === "testgezinnen" ? `Testgezinnen${testgezinnen ? ` (${testgezinnen} nieuw)` : ""}` : t === "werkgevers" ? `Werkgevers${offertes ? ` (${offertes} nieuw)` : ""}` : t === "aanbrengers" ? `Aanbrengers${partners ? ` (${partners} nieuw)` : ""}` : t === "nietbegonnen" ? `Aangemeld, niet begonnen${nietBegonnen ? ` (${nietBegonnen})` : ""}` : t === "controle" ? `Foto's ter controle${controle ? ` (${controle})` : ""}` : t === "fotos" ? "Gemelde foto's" : t === "reacties" ? "Gemelde tips" : t === "gidsvragen" ? "Gemelde vragen (community)" : t === "prikbord" ? "Gemeld op het prikbord" : t === "bedrijven" ? "Partners (gestor, advocaat)" : t === "plekken" ? "Gemelde plekken" : t === "uitjesfotos" ? "Foto's per uitje" : t === "coaches" ? `Taalcoaches${coaches ? ` (${coaches})` : ""}` : t === "taalcontrole" ? "Taalcontrole" : `Supporttickets${ov?.tickets_open ? ` (${ov.tickets_open})` : ""}`}
           </button>
         ))}
       </nav>
@@ -114,6 +115,7 @@ export default function Dashboard() {
       {tab === "plekken" && <GemeldePlekken />}
       {tab === "uitjesfotos" && <UitjesFotos />}
       {tab === "coaches" && <Coaches bijgewerkt={setCoaches} />}
+      {tab === "taalcontrole" && <TaalcontroleBeheer />}
     </div>
   );
 }

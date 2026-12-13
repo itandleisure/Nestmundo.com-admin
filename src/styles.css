@@ -120,3 +120,27 @@ td, th, p, li, .muted { overflow-wrap: anywhere; }
 .heatmap-doek { position: absolute; top: 0; left: 0; pointer-events: none; }
 .heatmap-lijn { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(30, 40, 70, .45); pointer-events: none; }
 .heatmap-lijn span { position: absolute; right: .3rem; top: 0; font-size: .72rem; background: rgba(30, 40, 70, .8); color: #fff; padding: 0 .35rem; border-radius: 0 0 4px 4px; }
+
+/* Taalcontrole */
+.tc-balk { height: 8px; border-radius: 4px; background: var(--lijn); overflow: hidden; margin-top: .9rem; }
+.tc-balk span { display: block; height: 100%; background: var(--groen); }
+.tc-klok.loopt { border-color: var(--groen); background: var(--groenbg); }
+.tc-item { padding: .85rem 1rem; }
+.tc-item.tc-opnieuw { border-color: var(--terra); }
+.tc-item.tc-goed { border-left: 4px solid var(--groen); }
+.tc-kop { justify-content: space-between; margin-bottom: .4rem; }
+.tc-sleutel { font-family: ui-monospace, Menlo, monospace; font-size: .75rem; color: var(--zacht); word-break: break-all; }
+.tc-staat { font-size: .85rem; white-space: nowrap; }
+.tc-reden { background: var(--terrabg); border-radius: 8px; padding: .3rem .6rem; font-size: .85rem; display: inline-block; }
+.tc-twee { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+@media (max-width: 560px) { .tc-twee { grid-template-columns: 1fr; } }
+.tc-taalnaam { font-size: .75rem; color: var(--zacht); text-transform: uppercase; letter-spacing: .03em; }
+.tc-tekst { font-size: 1.05rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-tekst.bron { color: var(--zacht); }
+.tc-vorige { background: var(--sand); border-radius: 10px; padding: .6rem .75rem; margin-top: .6rem; font-size: .92rem; }
+.tc-knoppen { margin-top: .75rem; gap: .5rem; }
+.tc-luister { padding: .5rem .9rem; }
+button.tc-goed { background: var(--groen); }
+button.tc-fout { background: var(--rood); }
+.tc-klein { font-size: .82rem; margin: .25rem 0; }
+.tc-formulier { border-top: 1px solid var(--lijn); margin-top: .75rem; padding-top: .25rem; }

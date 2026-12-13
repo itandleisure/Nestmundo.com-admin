@@ -17,7 +17,7 @@ interface Aanmelding {
 interface Munt { munt: string; wacht: number | null; vrij: number | null; uitbetaald: number | null }
 interface Partner {
   id: string; code: string; naam: string | null; email: string | null; bedrijf: string | null; btw_nummer: string | null;
-  iban: string | null; commissie_pct: number | null; actief: boolean; notitie: string | null; aangemaakt_op: string;
+  iban: string | null; commissie_pct: number | null; korting_centen: number | null; actief: boolean; notitie: string | null; aangemaakt_op: string;
   aangemeld: number; betaald: number; per_munt: Munt[];
 }
 interface Overzicht {
@@ -49,7 +49,7 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
   const [o, setO] = useState<Overzicht | null>(null);
   const [err, setErr] = useState("");
   const [melding, setMelding] = useState("");
-  const [nieuw, setNieuw] = useState<{ code: string; naam: string; email: string; bedrijf: string; btw: string; iban: string; pct: string; aanmelding: number | null } | null>(null);
+  const [nieuw, setNieuw] = useState<{ code: string; naam: string; email: string; bedrijf: string; btw: string; iban: string; pct: string; korting: string; aanmelding: number | null } | null>(null);
   const [link, setLink] = useState("");
   const [inst, setInst] = useState<Instellingen | null>(null);
   const [bezig, setBezig] = useState(false);
@@ -72,7 +72,7 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
 
   const uitAanmelding = (a: Aanmelding) => setNieuw({
     code: (a.gewenste_code ?? a.naam.split(" ")[0] ?? "").toUpperCase().replace(/[^A-Z0-9]/g, ""),
-    naam: a.naam, email: a.email, bedrijf: a.bedrijf ?? "", btw: a.btw_nummer ?? "", iban: "", pct: "", aanmelding: a.id,
+    naam: a.naam, email: a.email, bedrijf: a.bedrijf ?? "", btw: a.btw_nummer ?? "", iban: "", pct: "", korting: "", aanmelding: a.id,
   });
   const maak = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +80,7 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
     const r = await rpc("admin_aanbreng_partner_maken", {
       p_code: nieuw.code, p_naam: nieuw.naam, p_email: nieuw.email, p_bedrijf: nieuw.bedrijf, p_btw_nummer: nieuw.btw,
       p_iban: nieuw.iban, p_commissie_pct: nieuw.pct ? Number(nieuw.pct) : null, p_aanmelding: nieuw.aanmelding,
+      p_korting_centen: nieuw.korting ? Math.round(Number(nieuw.korting.replace(",", ".")) * 100) : null,
     }) as { code: string; token: string } | null;
     if (r) { setLink(`${APP}/partner/${r.token}`); setNieuw(null); }
   };
@@ -99,6 +100,7 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
     await rpc("admin_aanbreng_partner_bijwerken", {
       p_id: x.id, p_naam: x.naam ?? "", p_email: x.email ?? "", p_bedrijf: x.bedrijf ?? "", p_btw_nummer: x.btw_nummer ?? "",
       p_iban: x.iban ?? "", p_commissie_pct: x.commissie_pct, p_actief: x.actief, p_notitie: x.notitie ?? "",
+      p_korting_centen: x.korting_centen,
     });
   };
   const verwerken = async () => {
@@ -155,7 +157,7 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
           Beloningen: {Object.entries(o.beloningen).map(([k, v]) => `${v} ${BELONING[k] ?? k}`).join(", ") || "nog geen"}.</p>
         <div className="row">
           <button disabled={bezig} onClick={verwerken}>{bezig ? "Bezig…" : "Beloningen nu geven"}</button>
-          <button className="secondary" onClick={() => setNieuw({ code: "", naam: "", email: "", bedrijf: "", btw: "", iban: "", pct: "", aanmelding: null })}>Partner toevoegen</button>
+          <button className="secondary" onClick={() => setNieuw({ code: "", naam: "", email: "", bedrijf: "", btw: "", iban: "", pct: "", korting: "", aanmelding: null })}>Partner toevoegen</button>
           <button className="secondary" onClick={codeUit}>Code uit- of aanzetten</button>
         </div>
       </div>
@@ -170,6 +172,8 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
         <label>KvK- of btw-nummer<input value={nieuw.btw} onChange={(e) => setNieuw({ ...nieuw, btw: e.target.value })} /></label>
         <label>IBAN (mag later)<input value={nieuw.iban} onChange={(e) => setNieuw({ ...nieuw, iban: e.target.value })} /></label>
         <label>Eigen commissie % (leeg = standaard {Number(o.instellingen.commissie_pct)}%)<input type="number" step="any" value={nieuw.pct} onChange={(e) => setNieuw({ ...nieuw, pct: e.target.value })} /></label>
+        <label>Eigen korting voor het nieuwe gezin in € (leeg = standaard {euro(o.instellingen.korting_centen)})<input type="number" step="any" min="0" max="79" value={nieuw.korting} onChange={(e) => setNieuw({ ...nieuw, korting: e.target.value })} /></label>
+        <p className="muted">Een afwijkende korting werkt in de Android-app alleen met een eigen aanbieding in de Play Console met de tag aanbreng-&lt;centen&gt; (bijv. aanbreng-1500 voor €15). Op de website werkt hij meteen.</p>
         <div className="row" style={{ marginTop: ".6rem" }}><button>Partner maken</button><button type="button" className="secondary" onClick={() => setNieuw(null)}>Annuleren</button></div>
       </form>}
 
@@ -205,7 +209,8 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
               <td className="kop">{p.code}<div className="muted" style={{ fontSize: ".8rem" }}>sinds {d(p.aangemaakt_op)}{p.actief ? "" : " · uit"}</div></td>
               <td data-label="Partner">{p.naam ?? "–"}{p.bedrijf ? ` · ${p.bedrijf}` : ""}
                 {p.email && <div><a href={`mailto:${p.email}`}>{p.email}</a></div>}
-                <div className="muted" style={{ fontSize: ".8rem" }}>{p.btw_nummer ?? "geen KvK/btw"} · {p.iban ?? "geen IBAN"}{p.commissie_pct != null ? ` · ${Number(p.commissie_pct)}%` : ""}</div></td>
+                <div className="muted" style={{ fontSize: ".8rem" }}>{p.btw_nummer ?? "geen KvK/btw"} · {p.iban ?? "geen IBAN"}</div>
+                <div style={{ fontSize: ".85rem" }}>Commissie {Number(p.commissie_pct ?? o.instellingen.commissie_pct)}%{p.commissie_pct == null ? " (standaard)" : ""} · korting {euro(p.korting_centen ?? o.instellingen.korting_centen)}{p.korting_centen == null ? " (standaard)" : ""}</div></td>
               <td data-label="Gezinnen">{p.aangemeld} aangemeld<div className="muted">{p.betaald} betalen</div></td>
               <td data-label="Commissie">{p.per_munt.length === 0 ? "–" : p.per_munt.map((m) => (
                 <div key={m.munt}>wacht {euro(m.wacht, m.munt)} · <b>vrij {euro(m.vrij, m.munt)}</b> · betaald {euro(m.uitbetaald, m.munt)}
@@ -215,7 +220,8 @@ export default function Aanbrengers({ bijgewerkt }: { bijgewerkt?: (n: number) =
               <td>
                 <button className="link" onClick={() => nieuweLink(p)}>Nieuwe link</button>{" · "}
                 <button className="link" onClick={() => { const i = window.prompt("IBAN", p.iban ?? ""); if (i !== null) bewerk(p, { iban: i }); }}>IBAN</button>{" · "}
-                <button className="link" onClick={() => { const c = window.prompt("Commissie % (leeg = standaard)", p.commissie_pct == null ? "" : String(p.commissie_pct)); if (c !== null) bewerk(p, { commissie_pct: c.trim() ? Number(c) : null }); }}>Commissie</button>{" · "}
+                <button className="link" onClick={() => { const c = window.prompt(`Commissie in % voor ${p.code} (leeg = standaard ${Number(o.instellingen.commissie_pct)}%)`, p.commissie_pct == null ? "" : String(Number(p.commissie_pct))); if (c !== null) bewerk(p, { commissie_pct: c.trim() ? Number(c.replace(",", ".")) : null }); }}>Commissie</button>{" · "}
+                <button className="link" onClick={() => { const c = window.prompt(`Korting in € voor gezinnen met code ${p.code} (leeg = standaard ${euro(o.instellingen.korting_centen)}). Android: maak ook een Play-aanbieding met de tag aanbreng-<centen>.`, p.korting_centen == null ? "" : String(p.korting_centen / 100)); if (c !== null) bewerk(p, { korting_centen: c.trim() ? Math.round(Number(c.replace(",", ".")) * 100) : null }); }}>Korting</button>{" · "}
                 <button className="link" onClick={() => bewerk(p, { actief: !p.actief })}>{p.actief ? "Uitzetten" : "Aanzetten"}</button>
               </td>
             </tr>

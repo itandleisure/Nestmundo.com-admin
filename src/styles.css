@@ -144,3 +144,4 @@ button.tc-goed { background: var(--groen); }
 button.tc-fout { background: var(--rood); }
 .tc-klein { font-size: .82rem; margin: .25rem 0; }
 .tc-formulier { border-top: 1px solid var(--lijn); margin-top: .75rem; padding-top: .25rem; }
+.tc-keer { color: var(--terra); font-family: Inter, system-ui, sans-serif; }

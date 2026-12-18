@@ -8,6 +8,7 @@ import Pushberichten from "./Pushberichten";
 interface Testgezin {
   id: number; aangemeld_op: string; email: string; voornaam: string | null; fase: string | null; regio: string | null;
   leeftijden: string[]; zorg: string | null; gesprek: boolean; bron: string | null; status: Status; status_at: string | null;
+  uitgenodigd_op?: string | null; heeft_account?: boolean; heeft_ingelogd?: boolean;
 }
 interface Founder {
   aangemeld_op: string; email: string; voornaam: string | null; verhuisplan: string | null; regio: string | null;
@@ -35,6 +36,8 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
   const [filter, setFilter] = useState<"" | Status>("");
   const [err, setErr] = useState("");
   const [geladen, setGeladen] = useState(false);
+  const [bezig, setBezig] = useState<number | null>(null);
+  const [ok, setOk] = useState("");
 
   const laad = () => supabase.rpc("admin_website_aanmeldingen").then(({ data, error }) => {
     setGeladen(true);
@@ -49,6 +52,27 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
   const zet = async (id: number, status: Status) => {
     const { error } = await supabase.rpc("admin_testgezin_status", { p_id: id, p_status: status });
     if (error) return setErr(errText(error));
+    laad();
+  };
+  // Goedkeuren: Supabase maakt een account en mailt het gezin een link om zelf een wachtwoord te kiezen.
+  const nodigUit = async (t: Testgezin) => {
+    const opnieuw = t.uitgenodigd_op || t.heeft_account;
+    if (!window.confirm(opnieuw
+      ? `${t.email} opnieuw een link sturen om een wachtwoord te kiezen?`
+      : `${t.email} goedkeuren als testgezin? Het gezin krijgt een uitnodigingsmail om een wachtwoord te kiezen en kan daarna inloggen.`)) return;
+    setErr(""); setOk(""); setBezig(t.id);
+    const { data, error } = await supabase.functions.invoke("testgezin-uitnodigen", { body: { id: t.id } });
+    setBezig(null);
+    const fout = (data as { error?: string } | null)?.error;
+    if (error || fout) {
+      let m = fout ?? errText(error);
+      const ctx = (error as { context?: Response } | null)?.context;
+      if (!fout && ctx?.json) m = ((await ctx.json().catch(() => null)) as { error?: string } | null)?.error ?? m;
+      return setErr(m);
+    }
+    setOk((data as { soort?: string })?.soort === "wachtwoordlink"
+      ? `${t.email} had al een account en kreeg een link om een wachtwoord te kiezen.`
+      : `Uitnodiging verstuurd naar ${t.email}.`);
     laad();
   };
   const verwijder = async (t: Testgezin) => {
@@ -67,15 +91,17 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Testgezinnen</h3>
         <p className="muted">Aanmeldingen via nestmundo.com/testgezin. Zet de status bij als je iemand mailt of spreekt.
+          Met <b>Goedkeuren</b> krijgt het gezin een uitnodigingsmail en kiest het zelf een wachtwoord; daarna kan het inloggen in de app.
           Verwijder een aanmelding na de test, of als het gezin daarom vraagt.</p>
         {err && <div className="error">{err}</div>}
+        {ok && <div className="ok">{ok}</div>}
         <div className="row">
           {([["", `Alles (${test.length})`], ...(Object.keys(STATUS) as Status[]).map((s) => [s, `${STATUS[s]} (${tel(s)})`])] as [typeof filter, string][]).map(([k, l]) => (
             <button key={k || "alles"} className={`chip ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
         <table className="stack" style={{ marginTop: "1rem" }}>
-          <thead><tr><th>Wie</th><th>Waar</th><th>Kinderen</th><th>Grootste zorg</th><th>Aangemeld</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Wie</th><th>Waar</th><th>Kinderen</th><th>Grootste zorg</th><th>Aangemeld</th><th>Status</th><th>Toegang</th><th></th></tr></thead>
           <tbody>{lijst.map((t) => (
             <tr key={t.id}>
               <td className="kop"><a href={`mailto:${t.email}`}>{t.voornaam ? `${t.voornaam} · ` : ""}{t.email}</a>
@@ -88,6 +114,17 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
                 <select value={t.status} onChange={(e) => zet(t.id, e.target.value as Status)} aria-label="Status">
                   {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s]}</option>)}
                 </select>
+              </td>
+              <td data-label="Toegang">
+                {t.heeft_ingelogd ? <span>Heeft ingelogd</span>
+                  : t.uitgenodigd_op ? <span className="muted">Uitgenodigd {d(t.uitgenodigd_op)}</span>
+                  : t.heeft_account ? <span className="muted">Heeft al een account</span>
+                  : <span className="muted">Nog geen account</span>}
+                {!t.heeft_ingelogd && (
+                  <div><button className={t.uitgenodigd_op || t.heeft_account ? "link" : ""} disabled={bezig === t.id} onClick={() => nodigUit(t)}>
+                    {bezig === t.id ? "Bezig…" : t.uitgenodigd_op || t.heeft_account ? "Opnieuw sturen" : "Goedkeuren"}
+                  </button></div>
+                )}
               </td>
               <td><button className="link" onClick={() => verwijder(t)}>Verwijderen</button></td>
             </tr>

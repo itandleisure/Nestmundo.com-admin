@@ -145,3 +145,14 @@ button.tc-fout { background: var(--rood); }
 .tc-klein { font-size: .82rem; margin: .25rem 0; }
 .tc-formulier { border-top: 1px solid var(--lijn); margin-top: .75rem; padding-top: .25rem; }
 .tc-keer { color: var(--terra); font-family: Inter, system-ui, sans-serif; }
+
+/* Hulpgesprek met een testgezin */
+.hulp-venster { position: fixed; inset: 0; z-index: 50; background: var(--sand, #faf6ef); overflow: auto; padding: 1rem; }
+.hulp-kop { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.hulp-kop strong { font-size: 1.15rem; }
+button.rood { background: var(--rood); color: #fff; }
+.hulp-inhoud { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 1000px) { .hulp-inhoud { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; } }
+.hulp-video { display: flex; flex-direction: column; gap: .3rem; }
+.hulp-video iframe { width: 100%; height: min(75vh, 720px); min-height: 360px; border: 0; border-radius: 14px; background: #12253a; }
+.hulp-paden { padding-left: 1.2rem; margin: 0; font-size: .9rem; }

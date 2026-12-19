@@ -8,7 +8,7 @@
         { "key": "Referrer-Policy", "value": "no-referrer" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Permissions-Policy", "value": "geolocation=(), camera=(), microphone=()" }
+        { "key": "Permissions-Policy", "value": "geolocation=(), camera=(self \"https://*.whereby.com\"), microphone=(self \"https://*.whereby.com\"), display-capture=(self \"https://*.whereby.com\"), fullscreen=(self \"https://*.whereby.com\")" }
       ]
     }
   ]

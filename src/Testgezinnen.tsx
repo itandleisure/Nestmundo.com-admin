@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { errText, supabase } from "./supabase";
 import Pushberichten from "./Pushberichten";
+import HulpGesprek from "./HulpGesprek";
 
 // Aanmeldingen van de website: testgezinnen (nestmundo.com/testgezin/) en founder-gezinnen van de wachtlijst.
 // Testgezinnen krijgen een status, zodat je ziet wie je al hebt gemaild of gesproken.
@@ -38,6 +39,7 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
   const [geladen, setGeladen] = useState(false);
   const [bezig, setBezig] = useState<number | null>(null);
   const [ok, setOk] = useState("");
+  const [bellen, setBellen] = useState<Testgezin | null>(null);
 
   const laad = () => supabase.rpc("admin_website_aanmeldingen").then(({ data, error }) => {
     setGeladen(true);
@@ -88,11 +90,14 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
   return (
     <>
       <Pushberichten />
+      {bellen && <HulpGesprek testgezinId={bellen.id} naam={bellen.voornaam || bellen.email} sluit={() => setBellen(null)} />}
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Testgezinnen</h3>
         <p className="muted">Aanmeldingen via nestmundo.com/testgezin. Zet de status bij als je iemand mailt of spreekt.
           Met <b>Goedkeuren</b> krijgt het gezin een uitnodigingsmail en kiest het zelf een wachtwoord; daarna kan het inloggen in de app.
-          Verwijder een aanmelding na de test, of als het gezin daarom vraagt.</p>
+          Verwijder een aanmelding na de test, of als het gezin daarom vraagt.
+          Met <b>📞 Bellen</b> bel je een ouder die al heeft ingelogd: die krijgt een oproep in de app en kiest zelf of die opneemt.
+          Tijdens het gesprek zie je op welke pagina van de app de ouder is.</p>
         {err && <div className="error">{err}</div>}
         {ok && <div className="ok">{ok}</div>}
         <div className="row">
@@ -116,7 +121,8 @@ export default function Testgezinnen({ bijgewerkt }: { bijgewerkt?: (n: number) 
                 </select>
               </td>
               <td data-label="Toegang">
-                {t.heeft_ingelogd ? <span>Heeft ingelogd</span>
+                {t.heeft_ingelogd ? <span>Heeft ingelogd
+                    <div><button disabled={!!bellen} onClick={() => setBellen(t)} title="Videobellen met de ouder; de ouder kiest zelf of die opneemt">📞 Bellen</button></div></span>
                   : t.uitgenodigd_op ? <span className="muted">Uitgenodigd {d(t.uitgenodigd_op)}</span>
                   : t.heeft_account ? <span className="muted">Heeft al een account</span>
                   : <span className="muted">Nog geen account</span>}

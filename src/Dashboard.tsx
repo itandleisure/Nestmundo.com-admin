@@ -22,6 +22,39 @@ interface FamilyRow {
 interface TicketRow {
   id: string; subject: string; status: string; created_at: string; updated_at: string; family_name: string | null;
   requester_email: string | null; messages: number;
+  // Keuzes uit de hulpvraag van de app (stap voor stap) en de voornamen van de kinderen waar het over gaat.
+  details?: TicketDetails | null; profielnamen?: string[] | null;
+}
+interface TicketDetails {
+  onderdeel?: string; soort?: string; wat?: string; wie?: string; profielen?: string[]; toestel_soort?: string;
+  toestel?: Record<string, string>;
+}
+const ONDERDEEL: Record<string, string> = {
+  spelen: "🎮 Spelletjes", leren: "📚 Leren", filmpjes: "📺 Filmpjes", profielen: "👤 Profielen en inloggen",
+  speeltijd: "⏱️ Speeltijd en stickers", klusjes: "🧹 Klusjes", uitjes: "🗺️ Uitjes en kaart", tablet: "📱 Tablet en app",
+  abonnement: "⭐ Abonnement en betalen", anders: "💬 Iets anders",
+};
+const SOORT: Record<string, string> = {
+  foutmelding: "⚠️ Foutmelding", werkt_niet: "🐞 Werkt niet / doet iets vreemds", ziet_er_raar_uit: "🎨 Ziet er niet goed uit",
+  niveau: "📈 Te moeilijk of te makkelijk", vraag: "❓ Vraag", idee: "💡 Idee of wens",
+};
+const TOESTEL: Record<string, string> = { dit: "telefoon van de ouder", tablet: "tablet van de kinderen", ander: "ander toestel" };
+function wieTekst(t: TicketRow): string | null {
+  const w = t.details?.wie;
+  if (w === "kinderen") return t.profielnamen?.join(", ") || "kinderen (profiel bestaat niet meer)";
+  return w === "alle" ? "alle kinderen" : w === "ouder" ? "de ouder zelf" : w === "onbekend" ? "weet niet" : null;
+}
+/** De keuzes als labels, voor in de lijst en bovenaan een ticket. */
+function TicketLabels({ t }: { t: TicketRow }) {
+  const d = t.details;
+  if (!d) return null;
+  const wie = wieTekst(t);
+  return <span className="row" style={{ flexWrap: "wrap", gap: ".3rem" }}>
+    {d.onderdeel && <span className="chip">{ONDERDEEL[d.onderdeel] ?? d.onderdeel}</span>}
+    {d.wat && d.wat !== "onbekend" && <span className="chip">{d.wat}</span>}
+    {d.soort && <span className="chip on">{SOORT[d.soort] ?? d.soort}</span>}
+    {wie && <span className="chip">👥 {wie}</span>}
+  </span>;
 }
 interface Msg { id: string; body: string; from_staff: boolean; created_at: string }
 
@@ -198,6 +231,9 @@ function Tickets() {
       <button className="link" onClick={() => { setOpen(null); load(); }}>← Alle tickets</button>
       <h2 style={{ marginTop: ".5rem" }}>{open.subject}</h2>
       <p className="muted">{open.requester_email} · {open.family_name ?? "geen gezin"} · {STATUS[open.status]}</p>
+      <TicketLabels t={open} />
+      {open.details?.toestel_soort && <p className="muted">Toestel: {TOESTEL[open.details.toestel_soort] ?? open.details.toestel_soort}
+        {open.details.toestel && ` · app-versie ${open.details.toestel.app ?? "?"} (${open.details.toestel.app_of_web ?? "?"}) · ${open.details.toestel.systeem ?? "?"} · ${open.details.toestel.browser ?? "?"} · scherm ${open.details.toestel.scherm ?? "?"} · venster ${open.details.toestel.venster ?? "?"} · taal ${open.details.toestel.taal ?? "?"}`}</p>}
       {msgs.map((m) => (
         <div key={m.id} className="card" style={{ background: m.from_staff ? "var(--groenbg)" : "#fff" }}>
           <div className="muted">{m.from_staff ? "Nestmundo" : "Gebruiker"} · {new Date(m.created_at).toLocaleString("nl-NL")}</div>
@@ -228,7 +264,7 @@ function Tickets() {
         <thead><tr><th>Onderwerp</th><th>Van</th><th>Gezin</th><th>Status</th><th>Berichten</th><th>Bijgewerkt</th></tr></thead>
         <tbody>{rows.map((t) => (
           <tr key={t.id} style={{ cursor: "pointer" }} onClick={() => show(t)}>
-            <td className="kop"><a href="#" onClick={(e) => e.preventDefault()}>{t.subject}</a></td>
+            <td className="kop"><a href="#" onClick={(e) => e.preventDefault()}>{t.subject}</a>{t.details && <div><TicketLabels t={t} /></div>}</td>
             <td data-label="Van">{t.requester_email ?? "–"}</td><td data-label="Gezin">{t.family_name ?? "–"}</td>
             <td data-label="Status">{STATUS[t.status]}</td><td data-label="Berichten">{t.messages}</td>
             <td data-label="Bijgewerkt">{d(t.updated_at)}</td>
